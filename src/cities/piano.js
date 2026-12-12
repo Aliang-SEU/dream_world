@@ -287,7 +287,8 @@ export function openPiano({onExit,inGame=false}){
     if(!button)return
     if(button.dataset.piano)actions[button.dataset.piano]()
     if(button.dataset.midi&&e.detail===0){
-      const id='assist'+button.dataset.midi
+      // A new activation may repeat the same note before the previous tap ends.
+      const id=Symbol()
       press(id,+button.dataset.midi);setTimeout(()=>up(id),240)
     }
   })

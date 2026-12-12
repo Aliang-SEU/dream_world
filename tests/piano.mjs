@@ -203,6 +203,14 @@ async function exercise(browser, name, width, height, mobile) {
     await playNote(69)
     await progress(1)
     await active('target',[67])
+    if (!mobile) {
+      await choose(1)
+      // The first two notes of Twinkle are identical. Activate both before
+      // the timed release of the first accessibility click.
+      await note(60).evaluate(key=>{key.click();key.click()})
+      await progress(2)
+      await active('target',[67])
+    }
     await choose(0)
     assert.match(await root.locator('h2').innerText(),/钱塘夜曲/)
 
