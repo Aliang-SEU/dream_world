@@ -1,3 +1,4 @@
+import {validHomes} from "./home/design.js"
 import {clamp} from './world.js'
 export const familyOptions=['独自生活','与家人同住','二人世界','有儿女']
 export const ageOK=(age,family)=>Number.isInteger(age)&&age>=6&&age<=90&&familyOptions.includes(family)&&(age>=18||family===familyOptions[1])&&(age>=22||family!==familyOptions[3])
@@ -19,7 +20,7 @@ export function validLife(s,world){
   int(s.day,1)&&int(s.minute,0,1440)&&int(s.money,0)&&int(s.earned,0)&&int(s.mood,0,100)&&
   int(s.energy,0,100)&&int(s.bond,0,100)&&int(s.skill,0)&&int(s.trips,0)&&rides(s).includes(s.mode)&&
   ids(s.visited,2000)&&ids(s.finished,4000)&&Array.isArray(s.journal)&&s.journal.length<=80&&s.journal.every(x=>text(x,500))&&
-  ['','flat','villa','house'].includes(s.house)&&(!s.house||s.age>=18)&&(!s.yard||!!s.house)&&typeof s.yard==='boolean'&&typeof s.photo==='boolean'
+  ['','flat','villa','house'].includes(s.house)&&(!s.house||s.age>=18)&&(!s.yard||!!s.house)&&typeof s.yard==='boolean'&&typeof s.photo==='boolean'&&validHomes(s)
 }
 export function record(s,note){
   s.journal.unshift('第'+s.day+'天 '+clock(s.minute)+'　'+note)
@@ -48,7 +49,7 @@ export function act(s,a){
   if(a.visit&&!s.visited.includes(a.visit))s.visited.push(a.visit)
   if(a.buy)s.house=a.buy
   if(a.yard)s.yard=true
-  if(a.sell){s.house='';s.yard=false}
+  if(a.sell){s.house='';s.yard=false;if(s.homes)delete s.homes.plot}
   record(s,a.note)
 }
 export function sleep(s,world){

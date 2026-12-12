@@ -1,4 +1,6 @@
 const symbols={
+  undo:"M4 11V4m0 7h7M4 11q4-6 9-5c9 1 9 13 0 13H9",redo:"M20 11V4m0 7h-7m7 0q-4-6-9-5c-9 1-9 13 0 13h4",rotate:"M19 4v6h-6m6 0a8 8 0 1 0 .5 5",
+  design:"M3 21V3h18v18H3Zm0-9h5m4 0h9m-8 0V3M8 16v5",
   pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1116 0ZM15 10a3 3 0 11-6 0 3 3 0 116 0',
   next:'M4 12h16m-7-7 7 7-7 7',back:'M20 12H4m7-7-7 7 7 7',
   menu:'M4 6h16M4 12h16M4 18h16',

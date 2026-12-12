@@ -84,6 +84,11 @@ export function createView(canvas){
     const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),vec)
     return p?[p.x,p.z]:[camX,camZ]
   }
+  function homeItem(x,y){
+    if(!indoor?.userData.layout)return
+    ray.setFromCamera({x:x/w*2-1,y:1-y/h*2},camera)
+    return ray.intersectObject(indoor,true)[0]?.object.userData.itemId
+  }
   function line(start,path){
     free(routeLine);routeLine=null
     if(!path.length)return
@@ -91,14 +96,23 @@ export function createView(canvas){
     routeLine=new T.Line(new T.BufferGeometry().setFromPoints(pts),new T.LineDashedMaterial({color:0xfff293,dashSize:.7,gapSize:.3}))
     routeLine.computeLineDistances();scene.add(routeLine)
   }
-  async function enter(kind){
+  async function enter(kind,design){
     const token=++roomKey
     if(kind){
-      const {interior}=await import('./interiors.js')
+      const mod=design?await import('./home/room.js'):await import('./interiors.js')
       if(token!==roomKey)return false
-      free(indoor);indoor=interior(kind,world.year);scene.add(indoor)
+      const next=design?mod.buildRoom(design):mod.interior(kind,world.year)
+      free(indoor);indoor=next;scene.add(indoor)
     }else{free(indoor);indoor=null}
-    scene.background.set(kind?0x313e3a:0xd3d8cd)
+    const size=design?8.5:87
+    Object.assign(light.shadow.camera,{left:-size,right:size,top:size,bottom:-size})
+    light.shadow.camera.updateProjectionMatrix()
+    light.shadow.normalBias=design?.018:.075
+    light.target.position.set(design?5:0,0,design?4:0)
+    light.target.updateMatrixWorld()
+    if(design)light.position.set(-1,12,-.5)
+    else light.position.set(-66,79,39)
+    scene.background.set(design?0x243d3a:kind?0x313e3a:0xd3d8cd)
     renderer.shadowMap.needsUpdate=true
     return true
   }
@@ -108,15 +122,20 @@ export function createView(canvas){
       free(actor);actor=traveller(mode,world.year,state.age);scene.add(actor);lastMode=mode;currentAge=state.age
     }
     const dim=indoor||cover?0:clamp((state.minute-1000)/300,0,1)
+    const residential=!!indoor?.userData.layout
     light.color.set(sunDay).lerp(new T.Color(0xff974e),dim);light.intensity=2.09-dim*1.65
     ambient.intensity=(indoor?1.8:1.58)-dim*.74;ambient.color.set(0xe0edfc).lerp(new T.Color(0x7291cd),dim)
-    ambient.groundColor.set(0xa89682)
+    ambient.groundColor.set(residential?0xe1c3a1:0xa89682)
+    if(residential){
+      ambient.color.set(0xfff6ec);ambient.intensity=2.03
+      light.color.set(0xffebce)
+    }
     haze.color.set(0xd3d8cd).lerp(new T.Color(0x333953),dim)
     if(!indoor)scene.background.copy(haze.color)
     layer.visible=traffic.visible=!indoor
     actor.visible=!cover&&!inspect;ring.visible=!indoor&&!cover&&!inspect
-    actor.position.set(pos[0],.14,pos[1]);actor.rotation.y=facing
-    actor.scale.setScalar(indoor?.68:(mode==='bus'? .86:mode==='boat'?1.1:.76))
+    actor.position.set(pos[0],residential?.02:.14,pos[1]);actor.rotation.y=facing
+    actor.scale.setScalar(residential?.8:indoor?.68:(mode==='bus'? .86:mode==='boat'?1.1:.76))
     ring.position.set(pos[0],.115,pos[1]);ring.scale.setScalar(1+.08*Math.sin(t*4))
     actor.userData.tick?.(t,moving)
     if(!indoor)coords.forEach(({obj,k,path,period},i)=>{
@@ -154,6 +173,6 @@ export function createView(canvas){
     }
     renderer.render(scene,camera)
   }
-  return {load,draw,focus,screen,pick,line,enter,resize,get ratio(){return ratio},get span(){return span},
+  return {load,draw,focus,screen,pick,homeItem,line,enter,resize,get ratio(){return ratio},get span(){return span},
     get heights(){return layer?.userData.heights},stats:()=>({...renderer.info.render,...renderer.info.memory,slots:layer?.userData.slots.length||0,facades:layer?.children.filter(m=>m.isInstancedMesh&&m.material.map).map(m=>m.name)||[]})}
 }

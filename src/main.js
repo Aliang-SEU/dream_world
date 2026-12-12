@@ -3,6 +3,10 @@ import {icon as I,esc as E} from './icons.js'
 import {createLocalStore} from './local.js'
 import {ageOK,familyOptions,createLife,validLife,choices,act,reason,sleep,clock,funds,rides,record} from './life.js'
 import {clamp,dist,mix,lengthOf} from './world.js'
+import {applyDesign,planFor,homeNames,designFor} from './home/design.js'
+import {catalog} from './home/plans.js'
+import {furnitureAction} from './home/activities.js'
+import {entryPosition,stepInside,walkTo} from './home/walk.js'
 import {parsePack} from './contributions.js'
 
 const $=s=>document.querySelector(s),canvas=$('#scene'),hud=$('#hud'),float=$('#float'),pins=$('#pins'),panel=$('#panel'),shade=$('#shade'),stick=$('#stick'),file=$('#file')
@@ -12,8 +16,9 @@ const pill=(id,svg,title)=>btn(id,svg,title,'pill','aria-label="'+title+'"')
 const entry=(id,svg,label,note='',tail='next',attr='')=>'<button class="entry" data-do="'+id+'" '+attr+'>'+I(svg)+'<span class="grow"><b>'+E(label)+'</b>'+(note?'<small>'+E(note)+'</small>':'')+'</span>'+(tail?I(tail):'')+'</button>'
 const price=n=>(n>=0?'+':'−')+'¥'+Math.abs(n)
 const modes={walk:['步行',6.8],bike:['单车',12.5],ebike:['电瓶车',17.5],bus:['公交',20],boat:['游船',8]}
-const roomNames={home:'采荷的家',hefang:'河坊街伞铺',hutang:'胡庆余堂药堂',theatre:'大剧院观众厅',in77:'in77 中庭'}
+const roomNames={...homeNames,hefang:'河坊街伞铺',hutang:'胡庆余堂药堂',theatre:'大剧院观众厅',in77:'in77 中庭'}
 const stay='日常开销会在次日清晨结算。'
+let editing=false,residence=null
 let view,district,years,ids,builtin,custom=[],store,world,s,front=true,family=familyOptions[0],year=2026
 let overview=false,zoom=1,room='',inside=[0,2.3],angle=0,joy=[0,0],keys={},trip=null,timer,notice='',snap=true,pointer=null,menu='',currentActions=[],confirmAction=null,loadingRoom=false
 let peek=null,found='',currentTitle='',fileHandler=null,dirty=false,lastSave=0
@@ -124,7 +129,7 @@ function families(){
   $('.family').innerHTML=familyOptions.map((f,i)=>btn('family:'+i,f===family?'check':'',f,f===family?'chosen':'option',(ageOK(age,f)?'':'disabled')+' aria-pressed="'+(family===f)+'"')).join('')
 }
 function start(newS){
-  close();view.enter(null);room='';trip=null;overview=false;angle=0;zoom=1;front=false;dirty=false;s=newS
+  close();view.enter(null);room='';residence=null;trip=null;overview=false;angle=0;zoom=1;front=false;dirty=false;s=newS
   view.line(s.pos,[]);world=district(s.year);view.load(world,s);setPins();snap=true
   document.body.className='playing';hud.className='';drawHUD();remember()
   toast(store.persistent?'点地点出发，或用方向键、摇杆自由走动':'本机存储受限，结束前请导出存档',3300)
@@ -137,7 +142,7 @@ function status(){
 function drawHUD(){
   if(front)return
   hud.innerHTML='<button id="numbers" class="status" data-do="journal" title="人生手记"></button>'+
-    '<div class="top">'+pill('saves','save','存档')+round('help','help','帮助')+round('menu','menu','选项')+'</div>'+
+    '<div class="top">'+pill('design','design','装修')+pill('saves','save','存档')+round('help','help','帮助')+round('menu','menu','选项')+'</div>'+
     (room?'<div class="mode">'+btn('leave','back','出门','on')+'</div>':'<div class="mode">'+rides(s).map(k=>btn('ride:'+k,k,modes[k][0],s.mode===k?'on':'')).join('')+btn('bus','bus','公交','')+'</div>')+
     '<div class="dock">'+btn('guide','map','地点','')+btn('work','work','赚钱','')+btn('journal','book','手记','')+btn('home','home','回家','')+'</div>'+
     (room?'':'<div class="zoom">'+round('zoomIn','plus','放大')+round('overview',overview?'target':'eye',overview?'跟随人物':'全区俯瞰')+round('zoomOut','minus','缩小')+'</div>')
@@ -145,7 +150,7 @@ function drawHUD(){
 }
 function floater(){
   if(front)return
-  const near=nearby(),hint='<div class="hint">WASD 移动　·　E 互动　·　M 地图　·　滚轮缩放</div>'
+  const near=nearby(),hint='<div class="hint">'+(residence?'点家具使用　·　WASD 移动　·　Esc 出门':'WASD 移动　·　E 互动　·　M 地图　·　滚轮缩放')+'</div>'
   const label=trip?(trip.mode==='boat'?'西湖游船':(trip.mode==='bus'?'乘车前往':'前往')+' · '+(trip.place?.name||'路口')):room?roomNames[room]:near?.name||''
   const t=[label,!!room,!!trip,overview,s.minute>=1290].join(',')
   if(t===currentTitle)return;currentTitle=t
@@ -207,12 +212,25 @@ function listActions(actions){
 }
 function placeActions(p){
   const actions=choices(s,p),extra=available(p)
-  modal(room?roomNames[p.room]:p.name,photoButton(p)+'<small>'+clock(s.minute)+'　¥'+s.money+'　体力 '+s.energy+'</small><p>'+E(p.hint)+'</p>'+
+  modal(room?roomNames[room]:p.name,photoButton(p)+'<small>'+clock(s.minute)+'　¥'+s.money+'　体力 '+s.energy+'</small><p>'+E(p.hint)+'</p>'+
     (extra.length?'<h3>街巷故事</h3><div class="buttons">'+extra.map(a=>entry('story:'+a.id,'book',a.title,'选一个做法，留下你的故事')).join('')+'</div>':'')+
+    (p.id==='home'||(p.id==='plot'&&s.house)?'<div class="buttons">'+
+      entry('design:'+p.id,'design','装修'+homeNames[p.id],planFor(designFor(s,p.id)).name+' · 选户型、换墙地材料、摆家具')+
+      (p.id==='plot'&&!room?entry('visitPlot','enter','走进新居'):'')+'</div>':'')+
     '<h3>在这里可以做</h3>'+listActions(actions)+
     (p.id==='home'?btn('sleep','moon','睡到明早','primary'):'')+
     (p.id==='plot'&&s.age<18?'<p class="note">成年后可以购买和建造房屋。</p>':'')+
     '<div class="buttons">'+(world.stops.includes(p.id)?btn('bus','bus','查看本站公交'):'')+(room?btn('leave','back','出门'):'')+'</div>','actions')
+}
+function useFurniture(id){
+  const item=residence?.items.find(i=>i.id===id)
+  if(!item)return false
+  const action=furnitureAction(s,room,id)
+  if(!action)return false
+  const label=catalog[item.kind].name
+  modal(label,'<p class="note">'+homeNames[room]+'　'+clock(s.minute)+'　体力 '+s.energy+'</p>'+
+    listActions([action])+'<div class="buttons">'+btn('design:'+room,'design','调整家具布置')+'</div>','furniture')
+  return true
 }
 function openStory(id){
   const a=adventures().find(v=>v.id===id);if(!a||s.finished.includes(id))return
@@ -224,26 +242,53 @@ function confirm(title,info,task){
 }
 function execute(a){
   act(s,a);checkAudio(a.label);close()
+  if(a.sell&&room==='plot')leave()
   if(a.buy||a.yard||a.sell)view.load(world,s)
   if(a.sail){
     travel([[-37,-15],[-47,-15],[-54,-1],[-61,1],[-64,-6],[-53,-18],[-37,-15],world.nodes.hubin],world.places.hubin,'boat',false)
   }else modal(a.label,'<p class="quote">'+E(a.note)+'</p><div class="stats">'+E(costs(a))+'</div>'+
-    btn('again','star','继续在这里活动','primary')+'<div class="buttons">'+btn('close','check','知道了')+'</div>','result')
+    (a.buy?btn('design:plot','design','挑选户型与装修','primary'):'')+btn('again','star','继续在这里活动','primary')+'<div class="buttons">'+btn('close','check','知道了')+'</div>','result')
   remember();drawHUD()
+}
+async function decorate(where){
+  if(!where&&s.house){
+    modal('选择住处','<div class="buttons">'+Object.keys(homeNames).map(id=>
+      entry('design:'+id,'design',homeNames[id],planFor(designFor(s,id)).name+(s.homes?.[id]?' · 已装修':' · 可免费选户型'))).join('')+'</div>')
+    return
+  }
+  where=where||'home'
+  editing=true;keys={};pointer=null;resetStick();close();remember()
+  try{
+    const {openEditor}=await import('./home/editor.js')
+    openEditor({s,where,save(draft){
+      const fee=applyDesign(s,where,draft)
+      record(s,'装修了'+homeNames[where]+'，'+planFor(draft).name+'，花费 ¥'+fee+'。')
+      remember()
+    },async exit(applied){
+      editing=false
+      if(!applied)return
+      drawHUD()
+      if(room===where||(!room&&!trip&&nearby()?.id===where))await goInside(placesById(where))
+      toast(store.persistent?'装修已保存 · '+homeNames[where]:'装修只在本次会话有效，请导出备份',3200)
+    }})
+  }catch(error){editing=false;throw error}
 }
 async function goInside(p){
   if(loadingRoom)return
   stopTrip();close();loadingRoom=true
   try{
-    if(!await view.enter(p.room))return
-    room=p.room;inside=[0,2.3];angle=0;snap=true;overview=false;drawHUD()
-    toast('已进入'+roomNames[room]+'，点下方按钮互动')
+    const kind=p.id==='plot'?'plot':p.room
+    const design=kind==='home'||kind==='plot'?designFor(s,kind):null
+    if(!await view.enter(kind,design))return
+    residence=design;room=kind;inside=design?entryPosition(design):[0,2.3]
+    angle=design?Math.PI:0;snap=true;overview=false;drawHUD()
+    toast('已进入'+roomNames[room]+(design?'，点家具体验生活':'，点下方按钮互动'))
   }catch(e){console.error(e);toast('室内加载失败，稍后再试')}
   finally{loadingRoom=false}
 }
 function leave(){
   if(!room&&!loadingRoom)return
-  room='';view.enter(null);angle=0;snap=true;close();drawHUD()
+  room='';residence=null;view.enter(null);angle=0;snap=true;close();drawHUD()
 }
 function travel(path,place,mode=s.mode,interact=true){
   leave();close();overview=false
@@ -273,7 +318,7 @@ function board(p){
   travel(world.route(s.pos,p.point,true),p,'bus',false)
 }
 function journal(){
-  const goals=[[s.earned>0,'靠自己挣到第一笔钱'],[s.trips>0,'坐一次公交'],[s.photo,'在湖滨重拍老相片'],[s.visited.length>=4,'记住四处风景'],[!!s.house,'拥有自己的房子']]
+  const goals=[[s.earned>0,'靠自己挣到第一笔钱'],[s.trips>0,'坐一次公交'],[s.photo,'在湖滨重拍老相片'],[s.visited.length>=4,'记住四处风景'],[!!s.house,'拥有自己的房子'],[!!(s.homes?.home||s.homes?.plot),'亲手布置一个家']]
   modal('人生手记','<p>'+E(s.name)+' · '+s.age+' 岁 · '+E(s.family)+'<br>杭州上城　第 '+s.day+' 天　'+clock(s.minute)+'</p><div class="stats"><b>收入 ¥'+s.earned+'</b><b>熟练度 '+s.skill+'</b><b>亲友关系 '+s.bond+'</b></div><h3>最近的心愿</h3>'+goals.map(([done,title])=>'<p style="margin:5px 0">'+I(done?'check':'star')+'　'+title+'</p>').join('')+'<h3>我的日子</h3>'+s.journal.map(n=>'<p class="quote">'+E(n)+'</p>').join(''),'journal')
 }
 function saves(){
@@ -308,7 +353,7 @@ function saveCustom(next){
   custom=next;workshop()
 }
 function help(){
-  modal('在上城过一天','<h3>出门</h3><p>点地标，或者在「地点」里挑选目的地，人物会沿路前往。也能用 WASD、方向键或左侧摇杆移动，点击路面走到那里。拖动画面环视，滚轮或右侧按钮调远近。</p><h3>走进建筑</h3><p>来到入口，点屏幕下方提示或按 E 进门，再按一次与场景互动。打开地图按 M，关闭面板或出门按 Esc。</p><h3>生活由你安排</h3><p>在「赚钱」里找活干，去「新居地块」买房或建房。工作越多报酬越高。去湖滨码头拍照、坐船，或者在河坊街修一把伞。最迟 22:30 回家休息，散步不扣时间。</p><p>12 岁起可骑单车，16 岁起可骑电瓶车。未成年人可以写观察手记拿零用钱。角色的钱、家庭与故事只存在本机。</p><p class="note">地图压缩了实际距离。部分建筑开放室内。人物、票价、收入和交易均为游戏设定。</p>'+btn('close','check','知道了','primary'),'help')
+  modal('在上城过一天','<h3>出门</h3><p>点地标，或者在「地点」里挑选目的地，人物会沿路前往。也能用 WASD、方向键或左侧摇杆移动，点击路面走到那里。拖动画面环视，滚轮或右侧按钮调远近。</p><h3>走进建筑</h3><p>来到入口，点屏幕下方提示或按 E 进门，再按一次与场景互动。打开地图按 M，关闭面板或出门按 Esc。</p><h3>装修你的家</h3><p>点右上角的户型图标，或进家门后点互动。首次选户型免费。点房间铺地板、刷墙，拖动家具，或选中后按方向键微调、按 R 旋转。确认装修后才结算。采荷和新居分别保存。进门后可以点床小睡、点书桌接活。</p><h3>生活由你安排</h3><p>在「赚钱」里找活干，去「新居地块」买房或建房。工作越多报酬越高。去湖滨码头拍照、坐船，或者在河坊街修一把伞。最迟 22:30 回家休息，散步不扣时间。</p><p>12 岁起可骑单车，16 岁起可骑电瓶车。未成年人可以写观察手记拿零用钱。角色的钱、家庭与故事只存在本机。</p><p class="note">地图压缩了实际距离。部分建筑开放室内。人物、票价、收入和交易均为游戏设定。</p>'+btn('close','check','知道了','primary'),'help')
 }
 async function command(code){
   const [id,v]=code.split(':')
@@ -337,6 +382,7 @@ async function command(code){
     else begin()
     return
   }
+  if(editing)return
   if(id==='help')return help()
   if(id==='saves')return saves()
   if(id==='guide'||id==='filter')return mapList(v)
@@ -363,6 +409,8 @@ async function command(code){
     confirm('导入本地存档','将使用 '+data.name+' 第 '+data.day+' 天的进度更新自动档，保留手动存档。',()=>start(data))
   })
   if(front)return
+  if(id==='design')return decorate(v)
+  if(id==='visitPlot'&&s.house&&nearby()?.id==='plot')return goInside(placesById('plot'))
   if(id==='menu')return more()
   if(id==='welcome'){remember();close();leave();stopTrip();view.line(s.pos,[]);setup();welcome();return}
   if(id==='workshop')return workshop()
@@ -392,7 +440,7 @@ async function command(code){
   }
   if(id==='leave')return leave()
   if(id==='interact'||id==='again'){
-    const p=nearby()
+    const p=residence?placesById(room):nearby()
     if(!p)return mapList()
     if(!room&&p.room)return goInside(p)
     return placeActions(p)
@@ -405,7 +453,7 @@ async function command(code){
   if(id==='story')return openStory(v)
   if(id==='act'){
     const a=currentActions[+v];if(!a)return
-    if(a.sell||a.buy||a.yard)return confirm(a.label,costs(a)+'。操作确认后更新房屋和余额。',()=>execute(a))
+    if(a.sell||a.buy||a.yard)return confirm(a.label,costs(a)+(a.sell?'。新居装修会随房出售，采荷的家保留。':'。操作确认后更新房屋和余额。'),()=>execute(a))
     execute(a)
   }
 }
@@ -429,6 +477,7 @@ window.onblur=()=>{keys={};resetStick();remember()}
 window.addEventListener('pagehide',remember)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)remember()})
 window.onkeydown=e=>{
+  if(editing)return
   if(!photoLayer.hidden){
     if(e.key==='Escape')closePhoto()
     if(e.key==='ArrowRight')openPhoto(albumIndex+1)
@@ -458,12 +507,21 @@ canvas.onpointermove=e=>{
   if(Math.hypot(dx,dy)<6)return
   cameraAngle=pointer.yaw-dx*.006;cameraPitch=clamp(pointer.pitch+dy*.004,.43,1.33)
 }
+// Touch browsers synthesize a click after pointerup. Opening a modal on
+// pointerup would send that click to the new backdrop or to a menu action.
+let tapped=false
 canvas.onpointerup=e=>{
-  if(!pointer)return
-  const click=Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)<7
+  tapped=!!pointer&&Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)<7
   pointer=null
-  if(!click||front||menu)return
+}
+canvas.onclick=e=>{
+  if(!tapped||front||menu||editing||loadingRoom)return
+  tapped=false
   const dest=view.pick(e.clientX,e.clientY)
+  if(residence){
+    if(!useFurniture(view.homeItem(e.clientX,e.clientY)))inside=walkTo(residence,inside,dest)
+    return
+  }
   if(room){inside=[clamp(dest[0],-4,4),clamp(dest[1],.2,3)];return}
   const building=points().find(p=>dist(dest,p.at)<4.3)
   if(building){command('place:'+building.id);return}
@@ -471,7 +529,7 @@ canvas.onpointerup=e=>{
   if(proj.d>5.4){toast('点街道或有名字的地标出发');return}
   stopTrip();travel(world.route(s.pos,proj.point),null,s.mode,false)
 }
-canvas.onpointercancel=()=>pointer=null
+canvas.onpointercancel=()=>{pointer=null;tapped=false}
 canvas.onwheel=e=>{
   if(front||menu||room)return
   e.preventDefault();overview=false;zoom=clamp(zoom*Math.exp(e.deltaY*.0016),.44,1.95);drawHUD()
@@ -485,7 +543,8 @@ function advance(dt){
     const v=dt*(room?3.1:modes[s.mode][1])/Math.max(1,Math.hypot(x,z)),a=room?0:cameraAngle
     const dx=v*(x*Math.cos(a)+z*Math.sin(a)),dz=v*(z*Math.cos(a)-x*Math.sin(a))
     angle=Math.atan2(dx,dz)
-    if(room)inside=[clamp(inside[0]+dx,-4,4),clamp(inside[1]+dz,.2,3)]
+    if(residence)inside=stepInside(residence,inside,dx,dz)
+    else if(room)inside=[clamp(inside[0]+dx,-4,4),clamp(inside[1]+dz,.2,3)]
     else{
       const p=[s.pos[0]+dx,s.pos[1]+dz],q=world.project(p)
       s.pos=q.d>1.62?mix(q.point,p,1.62/q.d):p
@@ -516,10 +575,14 @@ function advance(dt){
 let prev=0
 function frame(ms){
   const dt=Math.min(.12,(ms-prev)/1000);prev=ms
-  if((front&&!peek)||!photoLayer.hidden){requestAnimationFrame(frame);return}
+  if(editing||(front&&!peek)||!photoLayer.hidden){requestAnimationFrame(frame);return}
   const moving=advance(dt),ratio=view.ratio
   const pos=room?inside:trip?.point||s.pos
-  if(room)view.focus([0,0],Math.max(17.8,ratio*13.5),true,0,.57,dt)
+  if(residence){
+    const l=planFor(residence)
+    const span=Math.max(l.width*1.14,ratio*(l.depth+3.1)*1.23)
+    view.focus([l.width/2,l.depth/2+.12],span,true,0,1.01,dt)
+  }else if(room)view.focus([0,0],Math.max(17.8,ratio*13.5),true,0,.57,dt)
   else if(peek){
     const size=isSmall()?27:Math.max(26,ratio*19)
     view.focus([peek.at[0]+(isSmall()?0:size*.15),peek.at[1]+(isSmall()?size*.33:-2)],size,snap,-.24,.535,dt)

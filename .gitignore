@@ -1,7 +1,8 @@
 .DS_Store
 node_modules/
 dist/
-offline/
+offline/*
+!offline/人间漫游-杭州.html
 预览/
 test-results/
 *.log

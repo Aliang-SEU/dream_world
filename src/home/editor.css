@@ -1,0 +1,150 @@
+
+/* A full-screen, offline design desk. The drawing always retains a separate
+   viewport while the catalogue scrolls. */
+.design{
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  border:0;padding:0;margin:0;overflow:hidden;color:var(--ink);background:var(--paper);
+  --rule:#263c3829;--pad:clamp(18px,2.25vw,36px);--gold:#e9d2a4
+}
+.design[open]{display:grid;grid-template-columns:minmax(0,1fr) clamp(344px,29.7vw,438px)}
+.design::backdrop{background:#10282a}
+.design button{font-size:14px;font-weight:500}
+.design button:focus-visible{outline:2px solid #bf8955;outline-offset:-2px}
+.design .icon{width:18px;height:18px;stroke-width:1.65}
+.design-stage{
+  position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;color:#f9f4ea;
+  background:radial-gradient(ellipse at 44% 42%,#46605b,#243e3c 54%,#122929 90%)
+}
+.design-stage:before{position:absolute;inset:0;content:"";background:linear-gradient(90deg,#e4f2d309 1px,transparent 1px),linear-gradient(#e4f2d309 1px,transparent 1px);background-size:46px 46px;pointer-events:none}
+.design-stage canvas{min-height:0;width:100%;height:100%;touch-action:none;cursor:grab;filter:drop-shadow(0 23px 18px #06131177)}
+.design-stage canvas:active{cursor:grabbing}
+.design-stage header,.stage-bottom,.design-heading,.design-caption,.design-tools,.design footer,.design h3,.bill{
+ display:flex;align-items:center;justify-content:space-between;gap:14px
+}
+.design-stage header,.stage-bottom{z-index:1;padding:var(--pad) calc(var(--pad) * 1.18)}
+.design-stage header{padding-bottom:0}.stage-bottom{padding-top:0}
+.design-stage small{display:block;color:var(--gold);font-size:12px;letter-spacing:.08em}
+.design-heading h2{font:500 28px/1.4 var(--serif);letter-spacing:.08em}
+.design-heading>button{height:42px;width:42px;border-radius:50%;border:1px solid #f3dfb955}
+.design-heading>button .icon{width:22px;height:22px}
+.design-tools{gap:0;background:#10242580;border:1px solid #f5e6cb42;border-radius:7px;overflow:hidden}
+.design-tools button{height:42px;min-width:44px;padding:0 11px;color:#f6eddc}
+.design-tools button+button{border-left:1px solid #f5e6cb29}
+.design-tools button:enabled:hover,.design-heading button:hover{background:#ffffff17}
+.design-info b{font:500 21px/1.7 var(--serif);letter-spacing:.06em}
+.design-info small{color:#d6dfd8;font-size:12px}
+.design-toast{position:absolute;bottom:16%;left:50%;transform:translateX(-50%);z-index:2;pointer-events:none;background:#071a1ae8;color:white;border:1px solid #d8c0998a;border-radius:6px;padding:10px 17px;max-width:90%;width:max-content;text-align:center;font-size:14px}
+.design aside{min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--paper);box-shadow:-8px 0 32px #0e1c1c1c;z-index:1}
+.design-caption{padding:var(--pad) var(--pad) 6px;font:600 26px/1.5 var(--serif);letter-spacing:.08em}
+.design-caption small{font:500 15px system-ui;letter-spacing:0;display:flex;align-items:center;gap:7px;color:var(--leaf)}
+.design nav{display:flex;margin:0 var(--pad);border-bottom:1px solid var(--rule)}
+.design nav button{flex:1;min-height:50px;border-bottom:2px solid transparent;color:#62736a}
+.design nav button[aria-pressed=true]{font-weight:650;color:var(--leaf);border-color:currentColor}
+.design-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:22px var(--pad)}
+.design h3{font-size:15px;line-height:1.6;margin:22px 0 14px;font-weight:650}
+.design h3:first-child{margin-top:0}
+.design h3 small{font-size:12px;color:var(--muted);font-weight:400}
+.design p{font-size:13px;color:#5b6b64;line-height:1.85;margin-top:16px}
+.plan-list,.design-pair,.swatches,.good-list{display:grid;gap:10px}
+.design .plan-row{width:100%;padding:14px 15px;gap:16px;border-radius:8px;border:1px solid var(--rule);background:#fffdf8;justify-content:flex-start;text-align:left;min-height:96px}
+.plan-map{width:78px;height:60px;color:#54655a}
+.plan-row span{flex:1}
+.plan-row b{font:600 18px var(--serif);white-space:nowrap}
+.plan-row small{display:block;margin-top:5px;font-variant-numeric:tabular-nums}
+.plan-row em{font:500 13px system-ui}
+.design .plan-row[aria-pressed=true]{border-color:#416656;background:#e8eee5}
+.plan-row .icon{padding:3px;width:22px;height:22px;color:white;background:var(--leaf);border-radius:50%}
+.design-pair{margin-top:18px;grid-template-columns:repeat(2,1fr)}
+.design-pair button,.good-list button,.room-list button{border:1px solid var(--rule);border-radius:6px;min-height:42px;padding:6px 10px}
+.design .room-list{display:flex;flex-wrap:wrap;gap:6px}
+.design .room-list button{min-height:35px;font-size:13px;padding:5px 10px}
+.room-list [aria-pressed=true]{background:var(--leaf);color:white}
+.design .swatches{grid-template-columns:repeat(3,1fr);gap:12px}
+.design .swatch{flex-direction:column;gap:5px;font-size:12px;color:#506059;justify-content:start}
+.swatch i{display:grid;place-items:center;width:100%;height:51px;border:1px solid var(--rule);border-radius:6px;background:var(--sample);position:relative;overflow:hidden}
+.swatch[aria-pressed=true] i{outline:1.5px solid var(--leaf);outline-offset:2px}
+.swatch .icon{height:21px;width:21px;color:white;background:#223732b0;border-radius:50%;padding:3px;z-index:1}
+.floor i:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(1deg,#ffffff16 1px,transparent 2px 3px),repeating-linear-gradient(#28140045 1px,transparent 1px 12px)}
+.floor button:nth-child(n+3) i:before{background:linear-gradient(90deg,#ffffff72 1px,transparent 1px),linear-gradient(#ffffff72 1px,transparent 1px),linear-gradient(30deg,transparent 21%,#ffffff26 43%,transparent 56%);background-size:31px 31px,31px 31px,100%}
+.floor button:nth-child(5) i:before{background-size:10px 10px}
+.good-list{grid-template-columns:1fr 1fr;gap:7px}
+.design .good-list button{justify-content:space-between;background:#fffdf8;font-size:13px}
+.good-list small{color:#85603a}
+.selected-piece{margin-top:18px;padding:16px 0;border-block:1px solid var(--rule)}
+.selected-piece .design-pair{margin:10px 0 13px}
+.selected-piece i{height:30px}
+.design footer{border-top:1px solid var(--rule);padding:20px var(--pad) max(env(safe-area-inset-bottom),22px);background:#fffdf7}
+.design footer small{display:block}
+.design footer strong{font-size:23px;font-weight:550;line-height:1.3}
+.design .apply{background:var(--leaf);color:#fff9ec;padding:0 18px;min-height:46px;border-radius:6px;letter-spacing:.04em}
+.design footer .apply{width:60%;font-size:15px}
+.design footer strong.over{color:#a73e28}
+.design-overlay{position:absolute;inset:0;z-index:3;background:#0619179c;display:grid;place-items:center;backdrop-filter:blur(4px)}
+.design-overlay>div{width:min(360px,94vw);max-height:92dvh;overflow:auto;background:var(--paper);border-radius:12px;padding:26px;box-shadow:var(--shadow)}
+.design-overlay h2{font:600 24px var(--serif)}
+.design-overlay p{margin:10px 0 14px}
+.design-overlay .bill{border-bottom:1px solid var(--rule);padding:8px 0;font-size:14px}
+@media(max-width:950px){
+ .design[open]{grid-template-columns:minmax(0,1fr) 319px}
+ .design-stage header,.stage-bottom{padding-inline:14px}.design-info small{display:none}
+ .design-info b{font-size:16px}.design-tools button{min-width:37px;padding:0 8px}
+ .design .plan-row{gap:10px}
+}
+@media(max-width:760px) and (orientation:portrait), (max-width:590px){
+ .design[open]{grid-template-columns:100%;grid-template-rows:48% 52%}
+ .design-stage header{padding: max(env(safe-area-inset-top),11px) 14px 0}
+ .design-heading{gap:9px}.design-heading h2{font-size:20px}.design-heading small,.design-caption span,.design-info{display:none}
+ .design-heading>button,.design-tools button{height:36px;min-width:37px}.design-heading>button{width:36px}
+ .design-stage .stage-bottom{justify-content:center;padding:0 10px 10px}
+ .design-tools button{padding:0 12px}
+ .design aside{grid-template-rows:auto minmax(0,1fr) auto;position:relative}
+ .design-caption{position:absolute;right:15px;top:15px;padding:0}
+ .design-caption small{font-size:13px}
+ .design nav{margin:0 15px;padding-right:75px}
+ .design nav button{font-size:13px;min-height:47px}
+ .design nav button:nth-child(2){flex:1.45}
+ .design-scroll{padding:14px 16px}
+ .design footer{padding:10px 17px max(env(safe-area-inset-bottom),11px)}
+ .design footer strong{font-size:20px}
+ .design footer .apply{min-height:42px}
+ .design h3{margin:16px 0 9px;font-size:14px}
+ .design .plan-list{display:flex;gap:7px}
+ .design .plan-row{flex:1;padding:10px 0;gap:5px;text-align:center;flex-direction:column;position:relative}
+ .plan-map{width:68%;height:48px}.plan-row b{font-size:15px}
+ .plan-row small{font-size:11px;margin-top:1px}
+ .plan-row .icon,.plan-row em{position:absolute;top:3px;right:3px;font-size:10px}
+ .plan-row em{background:#f9f7f0;padding:1px 3px}
+ .design-toast{font-size:12px}.design-pair{margin-top:12px}
+ .design .selected-piece{margin-top:12px;padding:10px 0}
+ .design .swatch i{height:30px}
+ .design .room-list button{min-height:32px;font-size:12px;padding:4px 8px}
+}
+@media(max-height:570px) and (min-width:591px){
+ .design-caption,.design-info{display:none}
+ .design aside{grid-template-rows:auto minmax(0,1fr) auto}
+ .design footer,.design-stage header,.stage-bottom{padding:6px 12px}
+ .design nav button{min-height:40px}
+ .design-stage .stage-bottom{justify-content:center}
+ .design[open]{grid-template-columns:minmax(0,1fr) 292px}
+ .design-heading small{display:none}.design-heading h2{font-size:19px}
+ .design-scroll{padding:12px}
+}
+@media(max-width:440px){
+ #hud:not(.front) .top button{width:34px;height:35px;min-height:35px}
+ #hud:not(.front) .top{gap:4px}
+ #hud:not(.front) .top button[data-do=help]{display:none}
+}
+.status{max-width:calc(100vw - 162px)}
+.status .between span{flex-shrink:0}
+.status .between small{max-width:12em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:720px) and (min-width:365px){
+ #hud:not(.front) .top button[data-do=design]{font-size:12px;width:64px;gap:4px}
+ #hud:not(.front) .top button[data-do=design] .icon{width:17px}
+ .status{max-width:calc(100vw - 170px)}
+}
+@media(max-width:364px){
+ .status .between small{max-width:4em}
+ .status .between{gap:4px}
+ .status{padding:8px 6px}
+ .mode button,.dock button{width:10.1vw}
+}
