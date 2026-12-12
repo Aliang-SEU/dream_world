@@ -1,0 +1,74 @@
+// This layer knows about neighbourhood data and transport, not WebGL or UI.
+export const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+export const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
+export const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x))
+export function makeDistrict(data,year,patches=[]){
+  if(!data.years.includes(year)) throw Error('未知开局年份')
+  const nodes=data.nodes,places={},edges=[],links={},overrides=new Map()
+  for(const p of patches){
+    if(p.district!==data.id || !p.years.includes(year))continue
+    if(overrides.has(p.slot))throw Error('同一年代建筑覆盖冲突 '+p.slot)
+    if(!data.places.some(o=>o.id===p.slot))throw Error('建筑编号无效 '+p.slot)
+    overrides.set(p.slot,p.changes)
+  }
+  for(const raw of data.places){
+    if(year<(raw.since||0))continue
+    const p={...raw,...raw.eras?.[year],...overrides.get(raw.id)}
+    if(places[p.id] || (!p.door&&!nodes[p.node||p.id]) || p.id!==raw.id)throw Error('无效地点 '+raw.id)
+    p.point=nodes[p.node||p.id]
+    places[p.id]=p
+  }
+  for(const id of Object.keys(nodes)) links[id]=[]
+  for(const [streets,path] of [[data.roads,false],[data.paths,true]]){
+    for(const line of streets)for(let i=1;i<line.length;i++){
+      const a=line[i-1],b=line[i],u=nodes[a],v=nodes[b],len=dist(u,v)
+      links[a].push([b,len,path]);links[b].push([a,len,path])
+      edges.push({a,b,u,v,len,path})
+    }
+  }
+  function project(pos,bus=false){
+    let found
+    for(const e of edges){
+      if(bus&&e.path)continue
+      const {u,v,len}=e
+      const t=clamp(((pos[0]-u[0])*(v[0]-u[0])+(pos[1]-u[1])*(v[1]-u[1]))/len**2,0,1)
+      const point=mix(u,v,t),d=dist(pos,point)
+      if(!found||d<found.d)found={...e,point,d}
+    }
+    return found
+  }
+  function route(start,dest,bus=false){
+    const s=project(start,bus),t=project(dest,bus)
+    if(s.a===t.a&&s.b===t.b)return [s.point,t.point]
+    const costs={},prev={},left=new Set(Object.keys(nodes))
+    for(const id of [s.a,s.b])costs[id]=dist(nodes[id],s.point)
+    while(left.size){
+      let here
+      for(const id of left)if(id in costs&&(!here||costs[id]<costs[here]))here=id
+      if(!here)break
+      left.delete(here)
+      for(const [next,w,path] of links[here]){
+        if(path&&bus)continue
+        if(costs[here]+w<(costs[next]??Infinity)){
+          costs[next]=costs[here]+w;prev[next]=here
+        }
+      }
+    }
+    const to=id=>(costs[id]??Infinity)+dist(nodes[id],t.point)
+    let cur=to(t.a)<to(t.b)?t.a:t.b
+    if(!Number.isFinite(to(cur)))throw Error('无法通行')
+    const pts=[t.point]
+    while(cur){pts.unshift(nodes[cur]);cur=prev[cur]}
+    return [s.point,...pts]
+  }
+  for(const p of Object.values(places)){
+    if(p.door){
+      const door=project(p.at)
+      if(door.d>9||Object.values(places).some(q=>q!==p&&q.point&&dist(q.point,door.point)<3.5))throw Error('请另选临街地块 '+p.id)
+      p.point=door.point
+    }
+  }
+  const stops=data.bus.filter(id=>places[id])
+  return {id:data.id,lots:data.lots||[],year,places,nodes,links,edges,project,route,stops}
+}
+export const lengthOf=path=>path.slice(1).reduce((n,p,i)=>n+dist(p,path[i]),0)

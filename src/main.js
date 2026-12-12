@@ -1,0 +1,549 @@
+import {album,picture,photosByKind} from './photos.js'
+import {icon as I,esc as E} from './icons.js'
+import {createLocalStore} from './local.js'
+import {ageOK,familyOptions,createLife,validLife,choices,act,reason,sleep,clock,funds,rides,record} from './life.js'
+import {clamp,dist,mix,lengthOf} from './world.js'
+import {parsePack} from './contributions.js'
+
+const $=s=>document.querySelector(s),canvas=$('#scene'),hud=$('#hud'),float=$('#float'),pins=$('#pins'),panel=$('#panel'),shade=$('#shade'),stick=$('#stick'),file=$('#file')
+const btn=(id,svg,label='',cls='soft',attr='')=>'<button class="'+cls+'" data-do="'+id+'" '+attr+'>'+(svg?I(svg):'')+label+'</button>'
+const round=(id,svg,title)=>btn(id,svg,'','round','title="'+title+'" aria-label="'+title+'"')
+const pill=(id,svg,title)=>btn(id,svg,title,'pill','aria-label="'+title+'"')
+const entry=(id,svg,label,note='',tail='next',attr='')=>'<button class="entry" data-do="'+id+'" '+attr+'>'+I(svg)+'<span class="grow"><b>'+E(label)+'</b>'+(note?'<small>'+E(note)+'</small>':'')+'</span>'+(tail?I(tail):'')+'</button>'
+const price=n=>(n>=0?'+':'−')+'¥'+Math.abs(n)
+const modes={walk:['步行',6.8],bike:['单车',12.5],ebike:['电瓶车',17.5],bus:['公交',20],boat:['游船',8]}
+const roomNames={home:'采荷的家',hefang:'河坊街伞铺',hutang:'胡庆余堂药堂',theatre:'大剧院观众厅',in77:'in77 中庭'}
+const stay='日常开销会在次日清晨结算。'
+let view,district,years,ids,builtin,custom=[],store,world,s,front=true,family=familyOptions[0],year=2026
+let overview=false,zoom=1,room='',inside=[0,2.3],angle=0,joy=[0,0],keys={},trip=null,timer,notice='',snap=true,pointer=null,menu='',currentActions=[],confirmAction=null,loadingRoom=false
+let peek=null,found='',currentTitle='',fileHandler=null,dirty=false,lastSave=0
+const points=()=>Object.values(world.places)
+const adventures=()=>[...builtin,...custom].filter(x=>x.years.includes(s.year))
+const nearby=()=>points().filter(p=>dist(p.point,s.pos)<3.5).sort((a,b)=>dist(a.point,s.pos)-dist(b.point,s.pos))[0]
+const available=p=>adventures().filter(a=>a.place===p.id&&!s.finished.includes(a.id))
+const placesById=id=>world.places[id]
+const isSmall=()=>innerWidth<720
+const peekStory=p=>available(p).length>0
+function toast(text,ms=2700){
+  const t=$('#toast');t.textContent=text;t.hidden=false
+  clearTimeout(timer);timer=setTimeout(()=>t.hidden=true,ms)
+}
+function modal(title,content,id='info'){
+  if(id!=='detail')peek=null
+  hud.classList.toggle('previewing',id==='detail')
+  shade.dataset.menu=id
+  keys={};joy=[0,0];resetStick()
+  menu=id;shade.hidden=false
+  panel.innerHTML='<div class="head"><h2>'+E(title)+'</h2>'+round('close','close','关闭')+'</div>'+content
+  panel.setAttribute('aria-label',title);panel.scrollTop=0
+}
+function close(){
+  menu='';shade.hidden=true;peek=null;currentActions=[];hud.classList.remove('previewing')
+}
+function remember(){
+  if(front||!s)return
+  dirty=false;lastSave=performance.now()
+  const before=store.persistent
+  if(!store.save('auto',s))toast('自动存档失败，请导出备份')
+  else if(before&&!store.persistent)toast('浏览器无法保存，请在退出前导出进度',5000)
+}
+function setup(y=year){
+  year=y;world=district(y)
+  s=createLife({name:'小满',age:26,family:familyOptions[0],year},world)
+  snap=true
+}
+function setPins(){
+  pins.hidden=false; pins.innerHTML=points().sort((a,b)=>a.priority-b.priority).map(p=>btn('place:'+p.id,p.id==='home'?'home':p.room?'enter':'pin',E(p.name),'marker','data-id="'+p.id+'"')).join('')
+  for(const el of pins.children)el._w=el.offsetWidth
+}
+const emblem='<svg viewBox="0 0 64 42" width="53" height="35" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 29A27 27 0 0 1 59 29M0 30H64M6 35H37M42 35H57M15 40H47M4 30L20 18 30 27 43 13 61 30M24 30L32 23"/><circle cx="27" cy="13" r="4" fill="currentColor" stroke="none"/></svg>'
+let pageIndex=0,albumIndex=0,photoScale=1,panX=0,panY=0,drag=null
+const photoLayer=$('#photoLayer')
+function welcome(){
+  front=true;overview=false;room='';trip=null;zoom=1;peek=null;angle=0
+  document.body.className='';hud.className='front';float.innerHTML='';pins.hidden=true
+  const old=store.read('auto')
+  hud.innerHTML='<div class="coverphoto"></div><div class="wordmark">'+emblem+'<span>DREAM WORLD</span></div>'+
+    '<div class="top">'+pill('guide','map','上城图鉴')+pill('saves','save','本地存档')+round('help','help','游玩指南')+'</div>'+
+    '<section class="opening"><div class="chapter">第一城<span></span>杭州 · 上城</div><h1>人间漫游<i>杭<br>州</i></h1>'+
+    '<div class="openmenu">'+(old?btn('load:auto',null,'继续生活'+I('next'),'mainChoice'):'')+btn('create',null,(old?'开启新人生':'开始新生活')+I('next'),old?'secondChoice':'mainChoice')+
+    btn('album',null,'实景漫游'+I('photo'),'secondChoice')+'</div></section>'+
+    '<div class="byline">'+btn('credits',null,'影像来源','plain')+'<span>·</span><span>进度仅存本机</span></div>'+
+    '<div class="slides">'+round('prev','back','上一张实景')+'<button data-do="full" id="frameTitle"></button>'+round('next','next','下一张实景')+'</div>'
+  changeBackdrop(0)
+}
+function changeBackdrop(step){
+  const covers=['chenghuang','lake','in77','city']
+  pageIndex=(pageIndex+step+covers.length)%covers.length
+  const a=photosByKind[covers[pageIndex]]
+  $('.coverphoto').style.backgroundImage='url("'+a.file+'")'
+  $('.coverphoto').style.backgroundPosition=a.kind==='chenghuang'?'69% 42%':'center'
+  $('#frameTitle').innerHTML='<em>0'+(pageIndex+1)+'</em><span>'+E(a.title)+'</span>'
+  $('#frameTitle').dataset.do='photo:'+a.kind
+}
+function profile(){
+  modal('你想怎样生活？','<p class="note">杭州上城　·　当代　/　从采荷的家出发</p>'+
+    '<div class="fields"><label>名字<input id="name" maxlength="12" value="小满" autocomplete="off"></label><label>年龄<input id="age" type="number" inputmode="numeric" min="6" max="90" value="26"></label></div>'+
+    '<span class="caption">和谁一起生活</span><div class="family"></div>'+
+    btn('new',null,'走进上城　'+I('next'),'primary')+
+    '<div class="localnote">'+I('save')+(store.persistent?'进度仅保存在本机':'存储受限，请及时导出存档')+'</div>','create')
+  $('#age').oninput=families;families()
+}
+function credits(){
+  modal('影像来源','<p class="note">照片来自 Wikimedia Commons。画面按屏幕比例取景，部分建筑采用实拍局部投影。署名相同方式共享的纹理沿用原图许可。点击来源或许可才会打开外部网页。</p>'+
+    album.map(a=>'<div class="credit"><b>'+E(a.title)+'</b><small>'+E(a.author)+(a.year?' · '+a.year:'')+'</small><a target="_blank" rel="noreferrer" href="'+E(a.source)+'">查看来源</a>　<a target="_blank" rel="noreferrer" href="'+E(a.licenseUrl)+'">'+E(a.license)+'</a></div>').join(''),'credits')
+}
+const photoButton=p=>{const a=picture(p);return a?'<button class="localphoto" data-do="photo:'+a.kind+'"><img src="'+a.file+'" alt="'+E(a.title)+'"><span>'+I('photo')+'实景 · '+E(a.title)+'</span></button>':''}
+function openPhoto(index){
+  albumIndex=(index+album.length)%album.length
+  const a=album[albumIndex]
+  const target=points().find(p=>p.kind===a.kind)||world.places.hubin
+  photoLayer.innerHTML='<img class="fullpic" draggable="false" alt="'+E(a.title)+'" src="'+a.file+'">'+
+   '<div class="photobar"><div><small>上城实景　/　'+String(albumIndex+1).padStart(2,'0')+'　·　'+album.length+'</small><h2>'+E(a.title)+'</h2><small>'+E(a.author)+'　'+(a.year?a.year+'　':'')+E(a.license)+'</small></div>'+
+   '<div class="row">'+round('pPrev','back','上一张')+round('pNext','next','下一张')+'</div></div>'+
+   '<div class="top">'+btn('fromPhoto:'+target.id,'pin',front?'查看地点':'去这里','pill')+round('pMinus','minus','缩小')+round('pPlus','plus','放大')+round('pClose','close','关闭实景')+'</div>'
+  photoLayer.hidden=false
+  photoScale=1;panX=panY=0;drag=null;keys={}
+  const img=$('.fullpic')
+  img.onpointerdown=e=>{drag={x:e.clientX-panX,y:e.clientY-panY};img.setPointerCapture(e.pointerId)}
+  img.onpointermove=e=>{if(drag){panX=e.clientX-drag.x;panY=e.clientY-drag.y;applyZoom(1)}}
+  img.onlostpointercapture=()=>drag=null;img.ondblclick=()=>applyZoom(photoScale>1?1/photoScale:2)
+  img.onwheel=e=>{e.preventDefault();applyZoom(e.deltaY<0?1.14:1/1.14)}
+}
+function applyZoom(scale){
+  const img=$('.fullpic')
+  photoScale=clamp(photoScale*scale,1,4)
+  const x=Math.max(0,(img.offsetWidth*photoScale-innerWidth)/2),y=Math.max(0,(img.offsetHeight*photoScale-innerHeight)/2)
+  panX=clamp(panX,-x,x);panY=clamp(panY,-y,y)
+  img.style.transform='translate('+panX+'px,'+panY+'px) scale('+photoScale+')'
+}
+function closePhoto(){photoLayer.hidden=true;photoLayer.replaceChildren()}
+function families(){
+  const age=Number($('#age').value)
+  if(!ageOK(age,family))family=familyOptions[1]
+  $('.family').innerHTML=familyOptions.map((f,i)=>btn('family:'+i,f===family?'check':'',f,f===family?'chosen':'option',(ageOK(age,f)?'':'disabled')+' aria-pressed="'+(family===f)+'"')).join('')
+}
+function start(newS){
+  close();view.enter(null);room='';trip=null;overview=false;angle=0;zoom=1;front=false;dirty=false;s=newS
+  view.line(s.pos,[]);world=district(s.year);view.load(world,s);setPins();snap=true
+  document.body.className='playing';hud.className='';drawHUD();remember()
+  toast(store.persistent?'点地点出发，或用方向键、摇杆自由走动':'本机存储受限，结束前请导出存档',3300)
+}
+function status(){
+  const target=$('#numbers');if(!target)return
+  target.innerHTML='<div class="row between"><span>'+I(s.minute<1080?'sun':'moon')+'第 '+s.day+' 天　'+clock(s.minute)+'</span><small>'+E(s.name)+' · '+s.age+'岁</small></div>'+
+    '<div class="row meter"><span>'+I('cash')+'¥'+s.money+'</span><span>'+I('bolt')+s.energy+'</span><span>'+I('heart')+s.mood+'</span></div>'
+}
+function drawHUD(){
+  if(front)return
+  hud.innerHTML='<button id="numbers" class="status" data-do="journal" title="人生手记"></button>'+
+    '<div class="top">'+pill('saves','save','存档')+round('help','help','帮助')+round('menu','menu','选项')+'</div>'+
+    (room?'<div class="mode">'+btn('leave','back','出门','on')+'</div>':'<div class="mode">'+rides(s).map(k=>btn('ride:'+k,k,modes[k][0],s.mode===k?'on':'')).join('')+btn('bus','bus','公交','')+'</div>')+
+    '<div class="dock">'+btn('guide','map','地点','')+btn('work','work','赚钱','')+btn('journal','book','手记','')+btn('home','home','回家','')+'</div>'+
+    (room?'':'<div class="zoom">'+round('zoomIn','plus','放大')+round('overview',overview?'target':'eye',overview?'跟随人物':'全区俯瞰')+round('zoomOut','minus','缩小')+'</div>')
+  status();currentTitle='';floater()
+}
+function floater(){
+  if(front)return
+  const near=nearby(),hint='<div class="hint">WASD 移动　·　E 互动　·　M 地图　·　滚轮缩放</div>'
+  const label=trip?(trip.mode==='boat'?'西湖游船':(trip.mode==='bus'?'乘车前往':'前往')+' · '+(trip.place?.name||'路口')):room?roomNames[room]:near?.name||''
+  const t=[label,!!room,!!trip,overview,s.minute>=1290].join(',')
+  if(t===currentTitle)return;currentTitle=t
+  float.innerHTML=(trip?btn('stop','close',label+'　停止','action'):room?btn('interact','star',label+' · 互动','action hot'):near?btn('interact',near.room?'enter':'pin',label+' · '+(near.room?'进门':'看看'),'action hot'):btn('guide','sign','想去哪里？','action'))+hint
+}
+function updatePins(){
+  pins.hidden=front||!!room||!!peek
+  if(pins.hidden)return
+  const rects=[]
+
+  for(const el of pins.children){
+    const p=world.places[el.dataset.id],[ax,az]=p.at
+    const [x,y]=view.screen(ax,view.heights[p.id]+.42,az)
+    const w=el._w||95,X=x-w*.5,Y=y-46
+    const show=(overview||dist(p.point,s.pos)<26)&&(!front||['hubin','in77','wushan','hefang','home','theatre'].includes(p.id))&&X>4&&X+w<innerWidth-4&&Y>(front?20:85)&&Y<innerHeight-92&&
+      !rects.some(([l,t,r,b])=>X<r&&X+w>l&&Y+40>t&&Y<b)
+    if(show){
+      rects.push([X-5,Y-4,X+w+5,Y+45])
+      el.style.transform='translate3d('+Math.floor(X)+'px,'+Math.floor(Y)+'px,0)'
+      el.classList.toggle('here',!front&&dist(p.point,s.pos)<3.5)
+    }
+    el.hidden=!show
+  }
+}
+function mapList(filter='all'){
+  const items=points().filter(p=>filter==='work'?p.job:filter==='rooms'?p.room:filter==='stories'?peekStory(p):true)
+  items.sort((a,b)=>a.priority-b.priority)
+  modal(front?'杭州 · 上城':filter==='work'?'今天去哪赚钱':'想去哪里？',
+    '<div class="chips">'+[['all','全部'],['rooms','可进入'],['work','有工作'],['stories','有故事']].map(([k,n])=>btn('filter:'+k,null,n,'chip '+(k===filter?'chosen':''))).join('')+'</div>'+
+    '<div class="buttons">'+(items.length?items.map(p=>entry('place:'+p.id,p.id==='home'?'home':p.room?'enter':p.job?'work':'pin',p.name,
+      filter==='work'?(s.age>=18?p.job+' · ¥'+funds(s.year,p.pay+Math.min(72,s.skill*12)):'街坊观察手记'):[p.zone,p.room?'可进入':'户外',peekStory(p)?'有故事':'',world.stops.includes(p.id)?'公交站':''].filter(Boolean).join(' · '))).join(''):'<p>这一带的故事你都经历过了。</p>')+'</div>','guide')
+}
+function describe(id,force=false){
+  const p=placesById(id);if(!p)return
+  if(!front&&dist(p.point,s.pos)<3.5&&!force){if(p.room&&!room)goInside(p);else placeActions(p);return}
+  const path=world.route(s.pos,p.point)
+  peek=p
+  if(front){view.load(world,s);snap=true}
+  modal(p.name,photoButton(p)+'<small>'+E(p.zone)+'　'+(p.room?'可进入':'户外体验')+'</small><p>'+E(p.hint)+'</p>'+
+    (p.job?'<div class="stats">'+I('work')+E(p.job)+' · ¥'+funds(s.year,p.pay+Math.min(72,s.skill*12))+'</div>':'')+
+    (front?btn('close','back','返回开局','primary'):btn('go:'+id,s.mode,modes[s.mode][0]+'前往 · 约 '+Math.max(1,Math.ceil(lengthOf(path)/modes[s.mode][1]))+' 秒','primary'))+
+    '<div class="buttons">'+btn('guide','map','查看其他地点')+'</div>','detail')
+}
+function checkAudio(label){
+  if(!label.includes('钢琴'))return
+  try{
+    const ctx=new AudioContext()
+    ;[392,523.25,587.33,659.25,587.33,523.25,440,392].forEach((freq,i)=>{
+      const t=ctx.currentTime+i*.33,o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=freq
+      o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.085,t+.014);g.gain.exponentialRampToValueAtTime(.001,t+1.2);o.start(t);o.stop(t+1.3)
+    })
+    setTimeout(()=>ctx.close(),4500)
+  }catch{}
+}
+const costs=a=>[a.money?price(a.money):'',a.minutes+' 分钟',a.energy?'体力 '+(a.energy>0?'+':'')+a.energy:'',a.mood?'心情 '+(a.mood>0?'+':'')+a.mood:''].filter(Boolean).join(' · ')
+function listActions(actions){
+  currentActions=actions
+  return '<div class="buttons">'+actions.map((a,i)=>entry('act:'+i,a.job?'work':a.buy||a.sell?'home':a.sail?'sun':'star',a.label,costs(a)+(reason(s,a)?'　'+reason(s,a):''),'next',reason(s,a)?'disabled':'')).join('')+'</div>'
+}
+function placeActions(p){
+  const actions=choices(s,p),extra=available(p)
+  modal(room?roomNames[p.room]:p.name,photoButton(p)+'<small>'+clock(s.minute)+'　¥'+s.money+'　体力 '+s.energy+'</small><p>'+E(p.hint)+'</p>'+
+    (extra.length?'<h3>街巷故事</h3><div class="buttons">'+extra.map(a=>entry('story:'+a.id,'book',a.title,'选一个做法，留下你的故事')).join('')+'</div>':'')+
+    '<h3>在这里可以做</h3>'+listActions(actions)+
+    (p.id==='home'?btn('sleep','moon','睡到明早','primary'):'')+
+    (p.id==='plot'&&s.age<18?'<p class="note">成年后可以购买和建造房屋。</p>':'')+
+    '<div class="buttons">'+(world.stops.includes(p.id)?btn('bus','bus','查看本站公交'):'')+(room?btn('leave','back','出门'):'')+'</div>','actions')
+}
+function openStory(id){
+  const a=adventures().find(v=>v.id===id);if(!a||s.finished.includes(id))return
+  const list=a.choices.map((c,i)=>({...c,note:c.result,money:funds(s.year,c.money),story:id,photo:id==='hangzhou.lake'&&i===0,visit:a.place}))
+  modal(a.title,'<p class="quote">'+E(a.text)+'</p>'+listActions(list)+'<p class="note">选定后会写进手记，每段故事只发生一次。</p>','story')
+}
+function confirm(title,info,task){
+  confirmAction=task;modal(title,'<p>'+E(info)+'</p><div class="row">'+btn('close','','取消')+btn('yes','check','确认','primary')+'</div>','confirm')
+}
+function execute(a){
+  act(s,a);checkAudio(a.label);close()
+  if(a.buy||a.yard||a.sell)view.load(world,s)
+  if(a.sail){
+    travel([[-37,-15],[-47,-15],[-54,-1],[-61,1],[-64,-6],[-53,-18],[-37,-15],world.nodes.hubin],world.places.hubin,'boat',false)
+  }else modal(a.label,'<p class="quote">'+E(a.note)+'</p><div class="stats">'+E(costs(a))+'</div>'+
+    btn('again','star','继续在这里活动','primary')+'<div class="buttons">'+btn('close','check','知道了')+'</div>','result')
+  remember();drawHUD()
+}
+async function goInside(p){
+  if(loadingRoom)return
+  stopTrip();close();loadingRoom=true
+  try{
+    if(!await view.enter(p.room))return
+    room=p.room;inside=[0,2.3];angle=0;snap=true;overview=false;drawHUD()
+    toast('已进入'+roomNames[room]+'，点下方按钮互动')
+  }catch(e){console.error(e);toast('室内加载失败，稍后再试')}
+  finally{loadingRoom=false}
+}
+function leave(){
+  if(!room&&!loadingRoom)return
+  room='';view.enter(null);angle=0;snap=true;close();drawHUD()
+}
+function travel(path,place,mode=s.mode,interact=true){
+  leave();close();overview=false
+  trip={path:[...path],place,mode,interact,point:[...s.pos]}
+  view.line(s.pos,path);drawHUD()
+}
+function go(p){travel(world.route(s.pos,p.point),p)}
+function stopTrip(){
+  if(!trip)return
+  if(trip.mode==='boat')s.pos=[...world.nodes.hubin]
+  trip=null;view.line(s.pos,[]);dirty=true;drawHUD()
+}
+function bus(){
+  const at=nearby(),stops=world.stops.map(placesById)
+  let here=at&&world.stops.includes(at.id)?at:null
+  const fare=funds(s.year,2)
+  if(!here){
+    const nearest=stops.sort((a,b)=>dist(a.point,s.pos)-dist(b.point,s.pos))[0]
+    modal('乘坐公交','<p>先到附近的公交站，再选择下车地点。游戏专线票价 ¥'+fare+'。</p>'+btn('go:'+nearest.id,s.mode,'前往'+nearest.name+'站','primary')+'<div class="buttons">'+stops.filter(p=>p!==nearest).map(p=>entry('go:'+p.id,'bus',p.name+'站')).join('')+'</div>','bus');return
+  }
+  modal('上城漫游线','<p>'+E(here.name)+'站出发 · ¥'+fare+' · 25 分钟</p><div class="buttons">'+stops.filter(p=>p!==here).map(p=>entry('ticket:'+p.id,'bus',p.name+'站','乘车到这里')).join('')+'</div><p class="note">游戏内的直达专线，线路与票价均为虚构。</p>','bus')
+}
+function board(p){
+  const a={minutes:25,money:-funds(s.year,2),note:'乘坐上城漫游线前往'+p.name+'。'}
+  if(reason(s,a)){toast(reason(s,a));return}
+  act(s,a);s.trips++;remember()
+  travel(world.route(s.pos,p.point,true),p,'bus',false)
+}
+function journal(){
+  const goals=[[s.earned>0,'靠自己挣到第一笔钱'],[s.trips>0,'坐一次公交'],[s.photo,'在湖滨重拍老相片'],[s.visited.length>=4,'记住四处风景'],[!!s.house,'拥有自己的房子']]
+  modal('人生手记','<p>'+E(s.name)+' · '+s.age+' 岁 · '+E(s.family)+'<br>杭州上城　第 '+s.day+' 天　'+clock(s.minute)+'</p><div class="stats"><b>收入 ¥'+s.earned+'</b><b>熟练度 '+s.skill+'</b><b>亲友关系 '+s.bond+'</b></div><h3>最近的心愿</h3>'+goals.map(([done,title])=>'<p style="margin:5px 0">'+I(done?'check':'star')+'　'+title+'</p>').join('')+'<h3>我的日子</h3>'+s.journal.map(n=>'<p class="quote">'+E(n)+'</p>').join(''),'journal')
+}
+function saves(){
+  modal('本地存档','<p class="note">'+(store.persistent?'本机自动保存。换浏览器、移动文件或清除数据前请导出备份。':'当前只能保留本次会话的进度，请务必先导出备份。')+'</p>'+
+    store.list().map(({slot,data,savedAt})=>'<h3>'+(slot==='auto'?'自动存档':'手动存档 '+slot)+'</h3><div class="row">'+(data?'<div style="flex:2">'+E(data.name)+' · 第 '+data.day+' 天<br><small>'+new Date(savedAt).toLocaleString()+'</small></div>'+btn('load:'+slot,null,'读取'):'<small style="flex:2">空闲</small>')+(!front&&slot!=='auto'?btn('save:'+slot,null,'存入'):'')+'</div>').join('')+
+    '<h3>文件备份</h3><div class="row">'+(!front||store.read('auto')?btn('export','save','导出'):'')+btn('import','enter','导入')+'</div><p class="note">存档不会上传。导入与手动读档只更新自动档。</p>','saves')
+}
+function pickFile(fn){
+  file.value='';fileHandler=fn;file.click()
+}
+file.onchange=async()=>{
+  try{if(file.files[0]){if(file.files[0].size>2097152)throw Error('文件过大');fileHandler(await file.files[0].text())}}
+  catch(e){toast(e.message,4300)}
+}
+function download(content,name){
+  const url=URL.createObjectURL(new Blob([content],{type:'application/json'})),link=document.createElement('a')
+  link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),5000)
+}
+function more(){
+  modal('漫游选项','<div class="buttons">'+entry('album','photo','实景漫游')+entry('credits','book','影像来源')+entry('saves','save','本地存档','手动存档、读取和迁移进度')+entry('workshop','book','街巷共创','导入一段你写的故事')+entry('help','help','游玩指南')+entry('sleep','moon','回家，睡到明早',stay)+entry('welcome','back','返回开局','保留当前自动存档')+'</div>','menu')
+}
+function workshop(){
+  modal('街巷共创','<p>从一个小选择开始，给杭州写一段故事。下载河坊街的示例，修改编号、地点、情节和结果，再导入自己的 JSON。导入仅在这台设备生效。</p>'+
+    '<div class="buttons">'+btn('sample','book','下载故事示例')+btn('add','plus','导入本地故事')+'</div>'+
+    '<h3>可用地点</h3><p class="note">'+points().map(p=>p.id+' · '+p.name).join('<br>')+'</p>'+
+    '<h3>本地导入 · '+custom.length+'</h3>'+custom.map(a=>entry('drop:'+a.id,'close',a.title,'从本机移除')).join(''),'workshop')
+}
+function saveCustom(next){
+  const text=JSON.stringify(next)
+  if(next.length)parsePack(text,ids)
+  try{localStorage.setItem('dream_world.stories',text)}catch{toast('浏览器存储受限，故事仅本次有效')}
+  custom=next;workshop()
+}
+function help(){
+  modal('在上城过一天','<h3>出门</h3><p>点地标，或者在「地点」里挑选目的地，人物会沿路前往。也能用 WASD、方向键或左侧摇杆移动，点击路面走到那里。拖动画面环视，滚轮或右侧按钮调远近。</p><h3>走进建筑</h3><p>来到入口，点屏幕下方提示或按 E 进门，再按一次与场景互动。打开地图按 M，关闭面板或出门按 Esc。</p><h3>生活由你安排</h3><p>在「赚钱」里找活干，去「新居地块」买房或建房。工作越多报酬越高。去湖滨码头拍照、坐船，或者在河坊街修一把伞。最迟 22:30 回家休息，散步不扣时间。</p><p>12 岁起可骑单车，16 岁起可骑电瓶车。未成年人可以写观察手记拿零用钱。角色的钱、家庭与故事只存在本机。</p><p class="note">地图压缩了实际距离。部分建筑开放室内。人物、票价、收入和交易均为游戏设定。</p>'+btn('close','check','知道了','primary'),'help')
+}
+async function command(code){
+  const [id,v]=code.split(':')
+  if(id==='fromPhoto'){
+    closePhoto();close()
+    if(!front){stopTrip();leave()}
+    return describe(v)
+  }
+  if(id==='album')return openPhoto(0)
+  if(id==='photo')return openPhoto(album.findIndex(a=>a.kind===v))
+  if(id==='pClose')return closePhoto()
+  if(id==='pPlus'||id==='pMinus')return applyZoom(id==='pPlus'?1.4:1/1.4)
+  if(id==='pPrev'||id==='pNext')return openPhoto(albumIndex+(id==='pPrev'?-1:1))
+  if(id==='prev'||id==='next')return changeBackdrop(id==='prev'?-1:1)
+  if(id==='create')return profile()
+  if(id==='credits')return credits()
+  if(loadingRoom)return
+  if(id==='yes'){const cb=confirmAction;confirmAction=null;close();return cb?.()}
+  if(id==='close'){close();return}
+  if(id==='family'){family=familyOptions[Number(v)];families();return}
+  if(id==='new'){
+    const name=$('#name').value.trim(),age=Number($('#age').value)
+    if(!name||!ageOK(age,family)){toast('请填写名字，年龄可选 6 到 90 岁的整数');return}
+    const begin=()=>start(createLife({name,age,year,family},world))
+    if(store.read('auto'))confirm('开启新生活','新人物将更新自动存档，已存入手动槽的进度会保留。',begin)
+    else begin()
+    return
+  }
+  if(id==='help')return help()
+  if(id==='saves')return saves()
+  if(id==='guide'||id==='filter')return mapList(v)
+  if(id==='place'){
+    if(trip)stopTrip()
+    if(room&&room!==placesById(v)?.room)leave()
+    return describe(v)
+  }
+  if(id==='save'){
+    const now=()=>{const ok=store.save(v,s);saves();toast(!ok?'存档失败':store.persistent?'进度已保存':'存档仅本次会话有效，请导出')}
+    if(store.read(v))confirm('覆盖手动档 '+v,'将用此刻的进度替换该槽原有存档。',now);else now()
+    return
+  }
+  if(id==='load'){
+    const data=store.read(v)
+    if(data){
+      if(v==='auto'&&front)start(data)
+      else confirm('读取进度','将读取 '+data.name+' 第 '+data.day+' 天的进度并更新自动档。',()=>start(data))
+    }return
+  }
+  if(id==='export')return download(store.exportJSON(front?store.read('auto'):s),'人间漫游-上城.save.json')
+  if(id==='import')return pickFile(t=>{
+    const data=store.parseJSON(t)
+    confirm('导入本地存档','将使用 '+data.name+' 第 '+data.day+' 天的进度更新自动档，保留手动存档。',()=>start(data))
+  })
+  if(front)return
+  if(id==='menu')return more()
+  if(id==='welcome'){remember();close();leave();stopTrip();view.line(s.pos,[]);setup();welcome();return}
+  if(id==='workshop')return workshop()
+  if(id==='sample')return download(JSON.stringify(builtin[0],null,2),'umbrella.json')
+  if(id==='add')return pickFile(t=>{
+    const list=parsePack(t,ids)
+    if(list.some(a=>[...builtin,...custom].some(b=>a.id===b.id)))throw Error('故事编号已存在，请改用新的 id')
+    saveCustom([...custom,...list])
+  })
+  if(id==='drop')return confirm('移除故事','只移除本机的故事文本，已写入手记的经历保留。',()=>saveCustom(custom.filter(a=>a.id!==v)))
+  if(id==='zoomIn'||id==='zoomOut'||id==='overview'){
+    if(id==='overview'){overview=!overview;drawHUD()}
+    else{overview=false;zoom=clamp(zoom*(id==='zoomIn'?.77:1.29),.44,1.95);drawHUD()}
+    return
+  }
+  if(id==='work')return mapList('work')
+  if(id==='journal')return journal()
+  if(id==='ride'){
+    if(!rides(s).includes(v))return
+    stopTrip();s.mode=v;drawHUD();remember();toast('已切换为'+modes[v][0]);return
+  }
+  if(id==='go')return go(placesById(v))
+  if(id==='stop')return stopTrip()
+  if(id==='home'){
+    if(room==='home')return placeActions(placesById('home'))
+    stopTrip();return go(placesById('home'))
+  }
+  if(id==='leave')return leave()
+  if(id==='interact'||id==='again'){
+    const p=nearby()
+    if(!p)return mapList()
+    if(!room&&p.room)return goInside(p)
+    return placeActions(p)
+  }
+  if(id==='sleep')return confirm('结束今天','回到采荷休息，恢复全部体力。日用开销最多 ¥'+funds(s.year,s.family===familyOptions[0]?22:32)+'。',()=>{
+    stopTrip();leave();sleep(s,world);remember();drawHUD();snap=true;toast('早安，今天是第 '+s.day+' 天')
+  })
+  if(id==='bus'){stopTrip();return bus()}
+  if(id==='ticket')return board(placesById(v))
+  if(id==='story')return openStory(v)
+  if(id==='act'){
+    const a=currentActions[+v];if(!a)return
+    if(a.sell||a.buy||a.yard)return confirm(a.label,costs(a)+'。操作确认后更新房屋和余额。',()=>execute(a))
+    execute(a)
+  }
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('button[data-do]')
+  if(b&&!b.disabled)command(b.dataset.do).catch(e=>{console.error(e);toast(e.message)})
+  else if(ev.target===shade)close()
+})
+function resetStick(){
+  joy=[0,0];stick.firstChild.style.transform=''
+}
+function moveStick(ev){
+  const r=stick.getBoundingClientRect(),x=ev.clientX-r.left-r.width/2,y=ev.clientY-r.top-r.height/2
+  const n=Math.max(32,Math.hypot(x,y));joy=[x/n,y/n]
+  stick.firstChild.style.transform='translate('+joy[0]*26+'px,'+joy[1]*26+'px)'
+}
+stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);moveStick(e);if(trip)stopTrip()}
+stick.onpointermove=e=>{if(stick.hasPointerCapture(e.pointerId))moveStick(e)}
+stick.onlostpointercapture=resetStick
+window.onblur=()=>{keys={};resetStick();remember()}
+window.addEventListener('pagehide',remember)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)remember()})
+window.onkeydown=e=>{
+  if(!photoLayer.hidden){
+    if(e.key==='Escape')closePhoto()
+    if(e.key==='ArrowRight')openPhoto(albumIndex+1)
+    if(e.key==='ArrowLeft')openPhoto(albumIndex-1)
+    return
+  }
+  if(e.key==='Escape'){if(menu)close();else if(room)leave();else if(trip)stopTrip();else if(overview){overview=false;drawHUD()}return}
+  if(front||menu||loadingRoom||e.metaKey||e.ctrlKey||e.altKey)return
+  const k=e.key.toLowerCase()
+  if(e.repeat)return
+  if(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown'].includes(k)){
+    e.preventDefault();keys[k]=true;stopTrip()
+  }
+  if(k==='e')command('interact')
+  if(k==='m')command('guide')
+  if(k==='b')command('bus')
+}
+window.onkeyup=e=>delete keys[e.key.toLowerCase()]
+canvas.onpointerdown=e=>{
+  if(front||menu||loadingRoom)return
+  canvas.setPointerCapture(e.pointerId);pointer={x:e.clientX,y:e.clientY,yaw:cameraAngle,pitch:cameraPitch}
+}
+let cameraAngle=-.27,cameraPitch=.688
+canvas.onpointermove=e=>{
+  if(!pointer||front||room)return
+  const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
+  if(Math.hypot(dx,dy)<6)return
+  cameraAngle=pointer.yaw-dx*.006;cameraPitch=clamp(pointer.pitch+dy*.004,.43,1.33)
+}
+canvas.onpointerup=e=>{
+  if(!pointer)return
+  const click=Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)<7
+  pointer=null
+  if(!click||front||menu)return
+  const dest=view.pick(e.clientX,e.clientY)
+  if(room){inside=[clamp(dest[0],-4,4),clamp(dest[1],.2,3)];return}
+  const building=points().find(p=>dist(dest,p.at)<4.3)
+  if(building){command('place:'+building.id);return}
+  const proj=world.project(dest)
+  if(proj.d>5.4){toast('点街道或有名字的地标出发');return}
+  stopTrip();travel(world.route(s.pos,proj.point),null,s.mode,false)
+}
+canvas.onpointercancel=()=>pointer=null
+canvas.onwheel=e=>{
+  if(front||menu||room)return
+  e.preventDefault();overview=false;zoom=clamp(zoom*Math.exp(e.deltaY*.0016),.44,1.95);drawHUD()
+}
+function advance(dt){
+  if(menu||front||loadingRoom)return false
+  const x=(keys.a||keys.arrowleft?-1:0)+(keys.d||keys.arrowright?1:0)+joy[0]
+  const z=(keys.w||keys.arrowup?-1:0)+(keys.s||keys.arrowdown?1:0)+joy[1]
+  if(Math.hypot(x,z)>.14){
+    if(trip)stopTrip()
+    const v=dt*(room?3.1:modes[s.mode][1])/Math.max(1,Math.hypot(x,z)),a=room?0:cameraAngle
+    const dx=v*(x*Math.cos(a)+z*Math.sin(a)),dz=v*(z*Math.cos(a)-x*Math.sin(a))
+    angle=Math.atan2(dx,dz)
+    if(room)inside=[clamp(inside[0]+dx,-4,4),clamp(inside[1]+dz,.2,3)]
+    else{
+      const p=[s.pos[0]+dx,s.pos[1]+dz],q=world.project(p)
+      s.pos=q.d>1.62?mix(q.point,p,1.62/q.d):p
+      dirty=true
+    }
+    return true
+  }
+  if(!trip)return false
+  let step=modes[trip.mode][1]*dt
+  while(step>0&&trip.path.length){
+    const p=trip.path[0],r=trip.point,d=dist(r,p)
+    if(d>.01)angle=Math.atan2(p[0]-r[0],p[1]-r[1])
+    if(step>=d){trip.point=[...p];trip.path.shift();step-=d}
+    else{trip.point=mix(r,p,step/d);step=0}
+    if(trip.mode!=='boat')s.pos=[...trip.point]
+    dirty=true
+  }
+  if(!trip.path.length){
+    const {place,interact}=trip
+    stopTrip();remember()
+    if(place){
+      if(interact&&!place.room)placeActions(place)
+      else toast('到了，'+place.name)
+    }
+  }
+  return true
+}
+let prev=0
+function frame(ms){
+  const dt=Math.min(.12,(ms-prev)/1000);prev=ms
+  if((front&&!peek)||!photoLayer.hidden){requestAnimationFrame(frame);return}
+  const moving=advance(dt),ratio=view.ratio
+  const pos=room?inside:trip?.point||s.pos
+  if(room)view.focus([0,0],Math.max(17.8,ratio*13.5),true,0,.57,dt)
+  else if(peek){
+    const size=isSmall()?27:Math.max(26,ratio*19)
+    view.focus([peek.at[0]+(isSmall()?0:size*.15),peek.at[1]+(isSmall()?size*.33:-2)],size,snap,-.24,.535,dt)
+
+  }else if(overview){
+    view.focus([3,2],Math.max(132,ratio*88),snap,0,1,dt)
+  }else{
+    const width=Math.max(isSmall()?22:32,ratio*21)*zoom
+    view.focus(pos,width,snap,cameraAngle,cameraPitch,dt)
+  }
+  snap=false
+  view.draw(ms/1000,s,room?'walk':trip?.mode||s.mode,pos,angle,moving,front,!!peek)
+  updatePins();floater()
+  if(dirty&&ms-lastSave>1800)remember()
+  requestAnimationFrame(frame)
+}
+async function boot(){
+  const [pack,mod]=await Promise.all([import('./cities/shangcheng.js'),import('./view.js')])
+  ;({district,years,ids,stories:builtin}=pack)
+  store=createLocalStore(data=>years.includes(data?.year)&&validLife(data,district(data.year)))
+  try{const t=localStorage.getItem('dream_world.stories');if(t&&t!=='[]')custom=parsePack(t,ids).filter(st=>!builtin.some(b=>b.id===st.id))}catch{}
+  view=mod.createView(canvas);setup();welcome()
+  window.addEventListener('resize',()=>{view.resize();snap=true})
+  frame(performance.now());$('#loading').hidden=true
+  window.dreamStats=()=>view.stats()
+}
+boot().catch(e=>{console.error(e);$('#loading').innerHTML='<div>街景加载失败</div><p>请使用支持 WebGL 2 的浏览器打开离线版，或通过静态网站访问。</p><small>'+E(e.message)+'</small>'})

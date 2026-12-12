@@ -1,0 +1,11 @@
+{
+  "district": "hangzhou.shangcheng",
+  "slot": "hefang",
+  "years": [
+    2026
+  ],
+  "changes": {
+    "kind": "umbrella",
+    "room": "hefang"
+  }
+}

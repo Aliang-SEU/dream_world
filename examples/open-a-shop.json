@@ -1,0 +1,16 @@
+{
+  "district":"hangzhou.shangcheng",
+  "years":[2026],
+  "slot":"lot_0_-1_00",
+  "id":"teahouse",
+  "changes":{
+    "kind":"tea",
+    "zone":"采荷",
+    "name":"梧桐茶舍",
+    "hint":"居民楼下的小茶舍。推开竹帘，老师傅刚好温上一壶水。",
+    "visit":"听店主说茶",
+    "note":"新茶还没入口，杯沿已经有了清香。",
+    "job":"给茶客添水",
+    "pay":156
+  }
+}
