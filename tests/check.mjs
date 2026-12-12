@@ -4,6 +4,8 @@ import {readFile,mkdir} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 import {serve} from '../tools/serve.mjs'
+import {district} from './district.mjs'
+const world=district(2026)
 const source=pathToFileURL(resolve('offline/人间漫游-杭州.html')).href
 const errors=[],server=await serve(),origin='http://127.0.0.1:'+server.address().port
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
@@ -23,6 +25,7 @@ async function test(phone){
     await click('place:'+id,'#panel')
     if(await locator('go:'+id).isVisible())await click('go:'+id)
     await page.locator('[data-do=stop]').waitFor({state:'hidden',timeout:45000})
+    assert.deepEqual((await saved()).pos,world.places[id].curb,'抵达 '+id)
   }
   const shot=n=>page.screenshot({path:'test-results/'+(phone?'mobile':'desktop')+n+'.jpg',quality:88})
   const waitRoom=async()=>{await locator('leave').waitFor();await page.waitForTimeout(180)}
@@ -40,6 +43,7 @@ async function test(phone){
     await click('create');await page.fill('#name','桐桐')
     await click('family:1');await click('new')
     assert.equal((await saved()).name,'桐桐')
+    assert.deepEqual((await saved()).pos,world.places.home.curb)
     await click('interact');await waitRoom()
     if(phone)assert.ok(req.some(r=>r.includes('room-')))
     await click('interact');await click('act:0');await click('close');await click('leave')
@@ -51,14 +55,16 @@ async function test(phone){
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width-6,y:y+height/2}]})
       await page.waitForTimeout(850)
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-      await click('ride:walk');assert.ok((await saved()).pos[0]>17)
-      await page.reload();await click('load:auto');assert.ok((await saved()).pos[0]>17)
+      await click('ride:walk')
+      const ridden=(await saved()).pos
+      assert.ok(ridden[0]>world.places.home.curb[0]&&world.project(ridden).d<2.5)
+      await page.reload();await click('load:auto');assert.deepEqual((await saved()).pos,ridden)
       await shot('ride')
       return
     }
     await click('bus');await click('ticket:in77')
     await page.locator('[data-do=stop]').waitFor({state:'hidden',timeout:45000})
-    assert.deepEqual((await saved()).pos,[-18.92,-18.25])
+    assert.deepEqual((await saved()).pos,world.places.in77.curb)
     await click('interact');await waitRoom();await shot('in77');await click('interact')
     await click('act:0');await click('again');await click('act:0');await click('close');await click('leave')
     assert.equal((await saved()).skill,2)
@@ -76,7 +82,7 @@ async function test(phone){
     assert.equal((await saved()).homes.plot,undefined)
     assert.equal(await locator('leave').isVisible(),false)
     await click('saves');await click('load:1');await click('yes')
-    assert.deepEqual((await saved()).pos,[-18.92,-18.25])
+    assert.deepEqual((await saved()).pos,world.places.in77.curb)
     await arrive('hubin');await click('interact');await waitRoom();await click('interact')
     await click('story:hangzhou.lake');await click('act:0');await click('close')
     assert.equal((await saved()).photo,true);await click('leave')

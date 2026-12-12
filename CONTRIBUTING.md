@@ -28,6 +28,7 @@
 | `damanong` | 大马弄 | 早市收摊前的最后一笔买卖 |
 | `hubin` | 西湖 · 湖滨 | 一张要等到日落才能拍的相片 |
 | `in77` | 湖滨银泰 in77 | 打烊前的橱窗布置，天桥上偶遇老同学 |
+| `mixc` | 杭州万象城 | 第一次穿冰鞋，滑完一圈后的热巧克力 |
 | `wushan` | 吴山 · 城隍阁 | 登高、晨练、约好的碰面 |
 | `hutang` | 胡庆余堂 | 老招牌、药柜旁的见闻 |
 | `station` | 杭州站 · 城站 | 接亲友、寄行李 |
@@ -35,6 +36,7 @@
 | `theatre` | 杭州大剧院 | 散场后的选择 |
 | `sun` | 国际会议中心 | 为参会者指路，江边等候同伴 |
 | `market` | 四季青 | 街坊生活、理货、选面料 |
+| `wujiang` | 婺江路站 · A 口 | 站口等朋友，桥下避雨 |
 | `plot` | 新居地块 | 邻里往来、安家前的取舍 |
 
 ## 文件里可以写哪些内容
@@ -75,6 +77,8 @@ node tests/contributions.mjs hefang_tea.json
 
 看到“通过校验”及自己的故事 ID 后，用游戏的本地故事导入入口试读。用独立的测试存档走到对应地点，分别体验每个选择，核对钱、时间、体力和心情。可在结算前另存一份，再读档试另一条路。用已完成的进度回访，同一故事不能再次发钱。
 
+试读 `mixc` 的故事时，进入冰场再按 E。试读 `wujiang` 的故事时，走进婺江路街景，点右上角的书本图标。两个地点的免建档试玩入口只供预览，试读故事请用已建档的角色。
+
 ## 怎样投稿
 
 - 在项目仓库点 Fork，在自己的副本新建分支。把上城区故事放到 `data/hangzhou/shangcheng/stories/`，文件名取 ID 末段，例如 `hefang_tea.json`。可以直接使用网页上的新建文件功能。
@@ -85,7 +89,7 @@ node tests/contributions.mjs hefang_tea.json
 
 ## 把一栋背景楼变成可玩地点
 
-上城的 [楼房清单](data/hangzhou/shangcheng/lots.json) 给每处背景楼保留了稳定编号。打开文件能看到房屋中心坐标、模型和大小。选择临街地块，避免与已有入口挤在一起。室内和故事互相独立。
+上城的 [楼房清单](data/hangzhou/shangcheng/lots.json) 给每处背景楼保留了稳定编号。新版地图沿用旧楼的 `slot`，位置按清单中的 `x`、`z` 查找，别从编号推算。选择临街地块，避免与已有入口挤在一起。室内和故事互相独立。
 
 1. 复制 [开茶舍的示例](examples/open-a-shop.json) 到 `data/hangzhou/shangcheng/overlays/teahouse.json`。保留目标楼的 `slot`，为新增互动地点起唯一 `id`。建筑位置沿用对应地块，入口自动放在最近的路上。
 2. 通过 `changes` 填写名称、街区、外观、描述和体验，工作名及收入成对填写。模板使用 `tea` 茶舍外观。需要已注册的室内才加 `room`。新美术与交互由代码审查后注册，不在 JSON 执行脚本。
@@ -94,8 +98,15 @@ node tests/contributions.mjs hefang_tea.json
 
 新地点的故事可以把 `place` 写成 `teahouse`。构建程序按合并后的地点表校验。同步维护测试使用的地点表和地图数据，尤其要检查新增地块、旧档和原有地标覆盖能否共存。提交前运行 `npm test`。
 
-实景照片需要提供准确地点、作者、来源、拍摄时间（如可核实）、再分发与改编许可。贴图保留来源文件，将取样方式和改动写入[署名说明](docs/影像署名.md)。其他区县、城市和新的交互类型仍需在工程里接入对应入口。玩家侧只接受本地故事 JSON，不加载陌生人的 JavaScript。
+## 修改地图和实景照片
 
+在[上城地图](data/hangzhou/shangcheng/district.json)中，`x` 向东、`z` 向南。地点的 `at` 是地图标注位置，`curb` 是到达时的落脚点。路网节点默认与地点同名，也可用 `node` 指定。比如万象城的地点 ID 是 `mixc`，路网节点是 `wanxiang`。婺江路站的路网节点是 `wuMetro`，街景模型以 `nodes.wujiang` 为原点。调整周边楼房后，用 `node tests/lots.mjs` 检查道路、水岸、地标和街景范围。
+
+当前地图版本为 2。保留旧地点 ID 和[第一版路网](src/cities/shangcheng-v1.js)，读档时要用它们定位旧角色。大幅改动路网时，同步核对 [迁移逻辑](src/life.js)，运行 `node tests/local.mjs` 和 `node tests/world.mjs` 检查旧档与通行。故事文件的 `version` 仍填 `1`。
+
+实景照片需要提供准确地点、作者、来源、拍摄时间（如可核实）、再分发与改编许可。参考[万象城的署名文件](assets/mixc-credits.json)，把 JPEG 放到 `assets/places/<kind>.jpg`，资料放到 `assets/*-credits.json`，在[实景相册](src/photos.js)登记 `kind`。保留来源文件，将取样方式、改动和适用许可写入[署名说明](docs/影像署名.md)。
+
+其他区县、城市和新的交互类型仍需在工程里接入对应入口。玩家侧的街巷共创只接受本地故事 JSON，不加载陌生人的 JavaScript。
 
 ## 设计一套住宅
 

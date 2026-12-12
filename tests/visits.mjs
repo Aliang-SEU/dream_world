@@ -13,7 +13,7 @@ const store=()=>createLocalStore(s=>validLife(s,world),null)
 const task=(s,id,index=1)=>outing(s,world.places[id],index)
 const resume=s=>store().parseJSON(store().exportJSON(s))
 const kitchens=(s,where)=>designFor(s,where).items.filter(i=>i.kind==='kitchen')
-const places=['in77','hefang','hutang','damanong','market','station','theatre','hubin','wushan','fengshan','sun']
+const places=['mixc','in77','hefang','hutang','damanong','market','station','theatre','hubin','wushan','fengshan','sun']
 const firstPay={market:115,station:101,damanong:96,hefang:106,in77:126}
 const prize={market:'silk',damanong:'veg',hefang:'umbrella'}
 
@@ -24,7 +24,7 @@ function blocked(s,a,why=/.+/){
   assert.deepEqual(s,before,'拒绝活动不能改变时间、进度、余额或物品')
 }
 
-test('上城 11 处常设体验都有主活动与两个独立的次要互动',()=>{
+test('上城 12 处常设体验都有主活动与两个独立的次要互动',()=>{
   assert.deepEqual(new Set(Object.keys(rooms)),new Set(places))
   assert.deepEqual(new Set(Object.keys(mainSpot)),new Set(places))
   assert.deepEqual(new Set(Object.keys(mementos)),new Set(Object.values(prize)))
@@ -154,7 +154,7 @@ test('6 岁和 17 岁可体验并传递物品，不领取工资和花伞奖金�
     assert.equal(s.money,560-65)
     assert.equal(s.earned,0)
     assert.equal(s.skill,0)
-    assert.equal(s.visited.length,11)
+    assert.equal(s.visited.length,places.length)
     assert.deepEqual(s.rounds,Object.fromEntries(places.map(id=>[id,1])))
     assert.deepEqual(resume(s),s)
   }

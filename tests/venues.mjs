@@ -11,6 +11,9 @@ const world=district(2026)
 const profile=createLife({name:'小荷',age:25,year:2026,family:'独自生活'},world)
 const store=createLocalStore(s=>validLife(s,world),null)
 const play={
+ mixc:async (_,page)=>{
+   for(let i=0;i<5;i++)await page.locator('dialog.mixc-rink [data-skate="target"]:enabled').click()
+ },
  market:async click=>{for(let i=0;i<6;i++)await click('[data-stitch="'+i+'"]');await click('[data-check]')},
  hefang:async click=>{for(let i=0;i<11;i++)await click('[data-craft="sector:'+i%8+'"]')},
  in77:async click=>{for(const i of [0,2,4])await click('[data-craft="color:'+i+'"]')},

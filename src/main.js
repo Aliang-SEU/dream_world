@@ -1,9 +1,10 @@
+import {cruise} from './cities/waters.js'
 import {rooms,outing,play,mementos} from './cities/visits.js'
 import {streetRoute,advanceTrip,travelMode} from './traffic.js'
 import {album,picture,photosByKind,outdoorPhoto} from './photos.js'
 import {icon as I,esc as E} from './icons.js'
 import {createLocalStore} from './local.js'
-import {ageOK,familyOptions,createLife,validLife,choices,act,reason,sleep,clock,funds,rides,record} from './life.js'
+import {ageOK,familyOptions,createLife,validLife,migrateLife,choices,act,reason,sleep,clock,funds,rides,record} from './life.js'
 import {clamp,dist,mix,lengthOf} from './world.js'
 import {applyDesign,planFor,homeNames,designFor} from './home/design.js'
 import {catalog} from './home/plans.js'
@@ -49,6 +50,7 @@ function modal(title,content,id='info'){
   panel.setAttribute('aria-label',title);panel.scrollTop=0
 }
 function close(){
+  if(location.hash==='#mixc')location.hash=''
   menu='';shade.hidden=true;peek=null;currentActions=[];hud.classList.remove('previewing')
 }
 function remember(){
@@ -64,7 +66,7 @@ function setup(y=year){
   snap=true
 }
 function setPins(){
-  pins.hidden=false; pins.innerHTML=points().sort((a,b)=>a.priority-b.priority).map(p=>btn('place:'+p.id,p.id==='home'?'home':p.room?'enter':'pin',E(p.name),'marker','data-id="'+p.id+'"')).join('')
+  pins.hidden=false; pins.innerHTML=points().sort((a,b)=>a.priority-b.priority).map(p=>btn('place:'+p.id,p.featured?'bag':p.id==='home'?'home':p.room?'enter':'pin',E(p.name),p.featured?'marker featured':'marker','data-id="'+p.id+'"')).join('')
   for(const el of pins.children)el._w=el.offsetWidth
 }
 const emblem='<svg viewBox="0 0 64 42" width="53" height="35" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 29A27 27 0 0 1 59 29M0 30H64M6 35H37M42 35H57M15 40H47M4 30L20 18 30 27 43 13 61 30M24 30L32 23"/><circle cx="27" cy="13" r="4" fill="currentColor" stroke="none"/></svg>'
@@ -78,7 +80,7 @@ function welcome(){
     '<div class="top">'+pill('piano','piano','大剧院钢琴')+pill('guide','map','上城图鉴')+pill('saves','save','本地存档')+round('help','help','游玩指南')+'</div>'+
     '<section class="opening"><div class="chapter">第一城<span></span>杭州 · 上城</div><h1>人间漫游<i>杭<br>州</i></h1>'+
     '<div class="openmenu">'+(old?btn('load:auto',null,'继续生活'+I('next'),'mainChoice'):'')+btn('create',null,(old?'开启新人生':'开始新生活')+I('next'),old?'secondChoice':'mainChoice')+
-    btn('album',null,'实景漫游'+I('photo'),'secondChoice')+'</div></section>'+
+    btn('street',null,'婺江路街景'+I('walk'),'secondChoice')+btn('album',null,'实景漫游'+I('photo'),'secondChoice')+'</div></section>'+
     '<div class="byline">'+btn('credits',null,'影像来源','plain')+'<span>·</span><span>进度仅存本机</span></div>'+
     '<div class="slides">'+round('prev','back','上一张实景')+'<button data-do="full" id="frameTitle"></button>'+round('next','next','下一张实景')+'</div>'
   changeBackdrop(0)
@@ -146,8 +148,9 @@ function status(){
     '<div class="row meter"><span>'+I('cash')+'¥'+s.money+'</span><span>'+I('bolt')+s.energy+'</span><span>'+I('heart')+s.mood+'</span></div>'
 }
 function drawHUD(){
-  if(front)return
+  if(front||street)return
   buildSpots()
+  hud.classList.toggle('survey',overview&&!room)
   hud.innerHTML='<button id="numbers" class="status" data-do="journal" title="人生手记"></button>'+
     '<div class="top">'+pill('design','design','装修')+pill('saves','save','存档')+round('help','help','帮助')+round('menu','menu','选项')+'</div>'+
     (room?'<div class="mode">'+btn('leave','back','出门','on')+'</div>':'<div class="mode">'+rides(s).map(k=>btn('ride:'+k,k,modes[k][0],s.mode===k?'on':'')).join('')+btn('bus','bus','公交','')+'</div>')+
@@ -241,7 +244,7 @@ function floater(){
   const label=trip?(trip.mode==='boat'?'西湖游船':(trip.mode==='bus'?'乘车前往':'前往')+' · '+(trip.place?.name||'路口')):room?roomNames[room]:near?.name||''
   const t=[label,!!room,!!trip,overview,s.minute>=1290].join(',')
   if(t===currentTitle)return;currentTitle=t
-  float.innerHTML=(trip?btn('stop','close',label+'　停止','action'):room?btn('interact','star',label+(residence?' · 互动':' · 更多'),'action hot'):near?btn('interact',near.room?'enter':'pin',label+' · '+(near.room?'进门':'看看'),'action hot'):btn('guide','sign','想去哪里？','action'))+hint
+  float.innerHTML=(trip?btn('stop','close',label+'　停止','action'):room?btn('interact','star',label+(residence?' · 互动':' · 更多'),'action hot'):near?btn('interact',near.room?'enter':'pin',label+' · '+(near.street?'走进街景':near.room?'进门':'看看'),'action hot'):btn('guide','sign','想去哪里？','action'))+hint
 }
 function updatePins(){
   projectSpots()
@@ -252,8 +255,14 @@ function updatePins(){
   for(const el of pins.children){
     const p=world.places[el.dataset.id],[ax,az]=p.at
     const [x,y]=view.screen(ax,view.heights[p.id]+.42,az)
-    const w=el._w||95,X=x-w*.5,Y=y-46
-    const show=(overview||dist(p.point,s.pos)<26)&&(!front||['hubin','in77','wushan','hefang','home','theatre'].includes(p.id))&&X>4&&X+w<innerWidth-4&&Y>(front?20:85)&&Y<innerHeight-92&&
+    const w=el._w||95
+    let X=x-w*.5,Y=y-46
+    if(p.featured&&(overview||dist(p.point,s.pos)<11)){
+      // Keep the shopping centre selectable above the tower cluster even
+      // on a narrow screen, without covering the controls.
+      X=clamp(X,8,innerWidth-w-8);Y=clamp(Y,92,innerHeight-145)
+    }
+    const show=(overview||dist(p.point,s.pos)<(p.featured?39:26))&&(!front||['hubin','in77','wushan','hefang','home','theatre','mixc'].includes(p.id))&&X>4&&X+w<innerWidth-4&&Y>(front?20:85)&&Y<innerHeight-92&&
       !rects.some(([l,t,r,b])=>X<r&&X+w>l&&Y+40>t&&Y<b)
     if(show){
       rects.push([X-5,Y-4,X+w+5,Y+45])
@@ -264,22 +273,23 @@ function updatePins(){
   }
 }
 function mapList(filter='all'){
-  const items=points().filter(p=>filter==='work'?p.job:filter==='rooms'?p.room:filter==='stories'?peekStory(p):true)
+  const items=points().filter(p=>filter==='work'?p.job:filter==='rooms'?p.room||p.street:filter==='stories'?peekStory(p):true)
   items.sort((a,b)=>a.priority-b.priority)
   modal(front?'杭州 · 上城':filter==='work'?'今天去哪赚钱':'想去哪里？',
     '<div class="chips">'+[['all','全部'],['rooms','可进入'],['work','有工作'],['stories','有故事']].map(([k,n])=>btn('filter:'+k,null,n,'chip '+(k===filter?'chosen':''))).join('')+'</div>'+
-    '<div class="buttons">'+(items.length?items.map(p=>entry('place:'+p.id,p.id==='home'?'home':p.room?'enter':p.job?'work':'pin',p.name,
-      filter==='work'?(s.age>=18?p.job+' · ¥'+funds(s.year,p.pay+Math.min(72,s.skill*12)):'街坊观察手记'):[p.zone,p.room?'可进入':'户外',peekStory(p)?'有故事':'',world.stops.includes(p.id)?'公交站':''].filter(Boolean).join(' · '))).join(''):'<p>这一带的故事你都经历过了。</p>')+'</div>','guide')
+    '<div class="buttons">'+(items.length?items.map(p=>entry('place:'+p.id,p.featured?'bag':p.id==='home'?'home':p.room?'enter':p.job?'work':'pin',p.name,
+      filter==='work'?(s.age>=18?p.job+' · ¥'+funds(s.year,p.pay+Math.min(72,s.skill*12)):'街坊观察手记'):[p.zone,p.featured?'冰场':p.street?'三维街景':p.room?'可进入':'户外',peekStory(p)?'有故事':'',world.stops.includes(p.id)?'公交站':''].filter(Boolean).join(' · '),'next',p.featured?'data-featured="true"':'')).join(''):'<p>这一带的故事你都经历过了。</p>')+'</div>','guide')
 }
 function describe(id,force=false){
   const p=placesById(id);if(!p)return
-  if(!front&&dist(p.point,s.pos)<3.5&&!force){if(p.room&&!room)goInside(p);else placeActions(p);return}
+  if(!front&&dist(p.point,s.pos)<3.5&&!force){if(p.street)enterStreet();else if(p.room&&!room)goInside(p);else placeActions(p);return}
+  if(front&&p.street)return enterStreet()
   const path=world.route(s.pos,p.point)
   peek=p
   if(front){view.load(world,s);snap=true}
   modal(p.name,photoButton(p)+'<small>'+E(p.zone)+'　'+(p.room?'可进入':'户外体验')+'</small><p>'+E(p.hint)+'</p>'+
     (p.job?'<div class="stats">'+I('work')+E(p.job)+' · ¥'+funds(s.year,p.pay+Math.min(72,s.skill*12))+'</div>':'')+
-    (front?btn('close','back','返回开局','primary'):btn('go:'+id,s.mode,modes[s.mode][0]+'前往 · 约 '+Math.max(1,Math.ceil(lengthOf(path)/modes[s.mode][1]))+' 秒','primary'))+
+    (front?(id==='mixc'?btn('tryRink','star','去冰场试滑','primary'):btn('close','back','返回开局','primary')):btn('go:'+id,s.mode,modes[s.mode][0]+'前往 · 约 '+Math.max(1,Math.ceil(lengthOf(path)/modes[s.mode][1]))+' 秒','primary'))+
     '<div class="buttons">'+btn('guide','map','查看其他地点')+'</div>','detail')
 }
 function checkAudio(label){
@@ -305,7 +315,7 @@ function placeActions(p){
     (p.id==='home'||(p.id==='plot'&&s.house)?'<div class="buttons">'+
       entry('design:'+p.id,'design','装修'+homeNames[p.id],planFor(designFor(s,p.id)).name+' · 选户型、换墙地材料、摆家具')+
       (p.id==='plot'&&!room?entry('visitPlot','enter','走进新居'):'')+'</div>':'')+
-    '<h3>在这里可以做</h3>'+listActions(actions)+
+    (p.street?btn('interact','walk','走进街景','primary'):'<h3>在这里可以做</h3>'+listActions(actions))+
     (p.id==='home'?btn('sleep','moon','睡到明早','primary'):'')+
     (p.id==='plot'&&s.age<18?'<p class="note">成年后可以购买和建造房屋。</p>':'')+
     '<div class="buttons">'+(world.stops.includes(p.id)?btn('bus','bus','查看本站公交'):'')+(room?btn('leave','back','出门'):'')+'</div>','actions')
@@ -333,7 +343,7 @@ function execute(a){
   if(a.sell&&room==='plot')leave()
   if(a.buy||a.yard||a.sell)view.load(world,s)
   if(a.sail){
-    travel([[-37,-15],[-47,-15],[-54,-1],[-61,1],[-64,-6],[-53,-18],[-37,-15],world.nodes.hubin],world.places.hubin,'boat',false)
+    travel([...cruise,world.nodes.hubin],world.places.hubin,'boat',false)
   }else modal(a.label,'<p class="quote">'+E(a.note)+'</p><div class="stats">'+E(costs(a))+'</div>'+
     (a.buy?btn('design:plot','design','挑选户型与装修','primary'):'')+btn('again','star','继续在这里活动','primary')+'<div class="buttons">'+btn('close','check','知道了')+'</div>','result')
   remember();drawHUD()
@@ -448,14 +458,76 @@ function saveCustom(next){
   custom=next;workshop()
 }
 function help(){
-  modal('在上城过一天','<h3>出门</h3><p>点地标，或者在「地点」里挑选目的地，人物会沿路前往。也能用 WASD、方向键或左侧摇杆移动，点击路面走到那里。拖动画面环视，滚轮或右侧按钮调远近。</p><h3>走进建筑</h3><p>来到入口，点屏幕下方提示或按 E 进门，进门后点场景中的物件，或按 1、2、3 走近互动。金色标记是可反复体验的手作或游览，完成后会写入手记。试着在四季青缝衣，带上绸料去河坊街画伞，再去 in77 布置橱窗。再按 E 可看故事和其他活动。打开地图按 M，关闭面板或出门按 Esc。</p><h3>装修你的家</h3><p>点右上角的户型图标，或进家门后点互动。首次选户型免费。点房间铺地板、刷墙，拖动家具，或选中后按方向键微调、按 R 旋转。确认装修后才结算。采荷和新居分别保存。进门后可以点床小睡、点书桌接活。</p><h3>生活由你安排</h3><p>在「赚钱」里找活干，去「新居地块」买房或建房。工作越多报酬越高。去湖滨码头拍照、坐船，或者在河坊街修一把伞。最迟 22:30 回家休息，散步不扣时间。</p><p>12 岁起可骑单车，16 岁起可骑电瓶车。未成年人可以写观察手记拿零用钱。角色的钱、家庭与故事只存在本机。</p><p class="note">地图压缩了实际距离。特色地点有室内或露天近景。人物、票价、收入和交易均为游戏设定。</p>'+btn('close','check','知道了','primary'),'help')
+  modal('在上城过一天','<h3>出门</h3><p>点地标，或者在「地点」里挑选目的地，人物会沿路前往。也能用 WASD、方向键或左侧摇杆移动，点击路面走到那里。拖动画面环视，滚轮或右侧按钮调远近。</p><h3>走进建筑</h3><p>来到入口，点屏幕下方提示或按 E 进门，进门后点场景中的物件，或按 1、2、3 走近互动。金色标记是可反复体验的手作或游览，完成后会写入手记。试着在四季青缝衣，带上绸料去河坊街画伞，再去 in77 布置橱窗。婺江路站可走进三维街景，用 1 至 4 切换视角，走到 A 口按 E 等朋友。其他场景再按 E 可看故事和活动。打开地图按 M，关闭面板或出门按 Esc。</p><h3>装修你的家</h3><p>点右上角的户型图标，或进家门后点互动。首次选户型免费。点房间铺地板、刷墙，拖动家具，或选中后按方向键微调、按 R 旋转。确认装修后才结算。采荷和新居分别保存。进门后可以点床小睡、点书桌接活。</p><h3>生活由你安排</h3><p>在「赚钱」里找活干，去「新居地块」买房或建房。工作越多报酬越高。去湖滨码头拍照、坐船，或者在河坊街修一把伞。最迟 22:30 回家休息，散步不扣时间。</p><p>12 岁起可骑单车，16 岁起可骑电瓶车。未成年人可以写观察手记拿零用钱。角色的钱、家庭与故事只存在本机。</p><p class="note">地图压缩了实际距离。特色地点有室内或露天近景。人物、票价、收入和交易均为游戏设定。</p>'+btn('close','check','知道了','primary'),'help')
+}
+let street=null
+async function enterStreet(){
+  if(street||loadingRoom||editing)return
+  loadingRoom=true
+  try{
+    const walk=await view.street()
+    close();stopTrip()
+    street=walk
+    keys={};pointer=null;resetStick();tapped=false
+    pins.hidden=true;spotLayer.hidden=true;$('#toast').hidden=true
+    document.body.className='playing walking';hud.className='walking'
+    hud.innerHTML='<div class="street-head">'+round('exitStreet','back',front?'返回首页':'回到上城')+
+      '<div><small>杭州　/　上城</small><h2>婺江路</h2></div></div>'+
+      '<div class="street-tools">'+(!front&&peekStory(world.places.wujiang)?round('streetStory','book','街巷故事'):'')+round('streetZoomIn','plus','拉近')+round('streetZoomOut','minus','拉远')+'</div>'+
+      '<div class="street-nav"><div>拖动环视　·　<span>WASD 移动</span><em>摇杆移动</em></div><nav>'+
+      ['路口','地铁 A 口','桥下','玻璃侧廊'].map((v,i)=>btn('streetAt:'+i,null,v,'','aria-pressed="'+(i===0)+'"')).join('')+
+      '</nav></div>'
+    float.replaceChildren()
+  }catch(e){console.error(e);toast('婺江路街景加载失败，请重试')}
+  finally{loadingRoom=false}
+}
+function exitStreet(){
+  street.dispose();street=null
+  keys={};pointer=null;resetStick();tapped=false
+  if(location.hash==='#wujiang')location.hash=''
+  if(front)welcome()
+  else{
+    document.body.className='playing';hud.className='';drawHUD();snap=true
+  }
+}
+function streetCommand(id,v){
+  if(id==='exitStreet')return exitStreet()
+  if(id==='streetStory'&&!front){
+    exitStreet()
+    return placeActions(world.places.wujiang)
+  }
+  if(id==='streetAt'){
+    if(!street.go(+v))return toast('前方有车，稍等再试')
+    for(const item of hud.querySelectorAll('nav button'))item.setAttribute('aria-pressed',item.dataset.do===id+':'+v)
+  }
+  if(id==='streetZoomIn'||id==='streetZoomOut')street.zoom(id==='streetZoomIn'?.82:1.22)
+  if(id==='streetVisit'&&!front&&street.atGate&&!street.meeting){
+    const task=choices(s,world.places.wujiang).find(a=>a.visit==='wujiang')
+    const problem=reason(s,task)
+    if(problem)return toast(problem)
+    streetCommand('streetAt','1')
+    street.meet(()=>{
+      act(s,task);remember()
+      toast('朋友从 A 口出来，向你挥了挥手。已写进手记。',3200)
+    })
+  }
 }
 async function command(code){
   const [id,v]=code.split(':')
+  if(street)return streetCommand(id,v)
+  if(loadingRoom)return
+  if(id==='street'&&front)return enterStreet()
   if(id==='fromPhoto'){
     closePhoto();close()
     if(!front){stopTrip();leave()}
     return describe(v)
+  }
+  if(id==='tryRink'&&front&&!editing&&peek?.id==='mixc'){
+    editing=true
+    const finish=()=>{editing=false}
+    try{await play('mixc',0,()=>{finish();toast('试滑完成。开始新生活后，可以来这里记录每一次滑行。')},finish)}
+    catch(e){finish();console.error(e);toast('冰场加载失败，请重试')}
+    return
   }
   if(id==='piano'&&front&&!editing)return soloPiano(false)
   if(id==='album')return openPhoto(0)
@@ -466,7 +538,6 @@ async function command(code){
   if(id==='prev'||id==='next')return changeBackdrop(id==='prev'?-1:1)
   if(id==='create')return profile()
   if(id==='credits')return credits()
-  if(loadingRoom)return
   if(id==='yes'){const cb=confirmAction;confirmAction=null;close();return cb?.()}
   if(id==='close'){close();return}
   if(id==='family'){family=familyOptions[Number(v)];families();return}
@@ -539,6 +610,7 @@ async function command(code){
   if(id==='interact'||id==='again'){
     const p=venue||nearby()
     if(!p)return mapList()
+    if(p.street)return enterStreet()
     if(!room&&p.room)return goInside(p)
     return placeActions(p)
   }
@@ -581,6 +653,15 @@ window.onkeydown=e=>{
     if(e.key==='ArrowLeft')openPhoto(albumIndex-1)
     return
   }
+  if(street){
+    if(e.metaKey||e.ctrlKey||e.altKey)return
+    const key=e.key.toLowerCase()
+    if(key==='escape')return exitStreet()
+    if(['1','2','3','4'].includes(key))return streetCommand('streetAt',String(+key-1))
+    if(key==='e'&&!front&&street.atGate)return streetCommand('streetVisit')
+    if(/^(w|a|s|d|arrow(up|down|left|right))$/.test(key)){e.preventDefault();keys[key]=true}
+    return
+  }
   if(e.key==='Escape'){if(menu)close();else if(room)leave();else if(trip)stopTrip();else if(overview){overview=false;drawHUD()}return}
   if(front||menu||loadingRoom||e.metaKey||e.ctrlKey||e.altKey)return
   const k=e.key.toLowerCase()
@@ -595,12 +676,18 @@ window.onkeydown=e=>{
 }
 window.onkeyup=e=>delete keys[e.key.toLowerCase()]
 canvas.onpointerdown=e=>{
-  if(front||menu||loadingRoom)return
+  if((front&&!street)||menu||loadingRoom)return
   canvas.setPointerCapture(e.pointerId);pointer={x:e.clientX,y:e.clientY,yaw:cameraAngle,pitch:cameraPitch}
 }
 let cameraAngle=-.27,cameraPitch=.688
 canvas.onpointermove=e=>{
-  if(!pointer||front||room)return
+  if(!pointer||!canvas.hasPointerCapture(e.pointerId))return
+  if(street){
+    street.turn(e.clientX-pointer.x,e.clientY-pointer.y)
+    pointer.x=e.clientX;pointer.y=e.clientY
+    return
+  }
+  if(front||room)return
   const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
   if(Math.hypot(dx,dy)<6)return
   cameraAngle=pointer.yaw-dx*.006;cameraPitch=clamp(pointer.pitch+dy*.004,.43,1.33)
@@ -613,7 +700,7 @@ canvas.onpointerup=e=>{
   pointer=null
 }
 canvas.onclick=e=>{
-  if(!tapped||front||menu||editing||loadingRoom)return
+  if(street||!tapped||front||menu||editing||loadingRoom)return
   tapped=false
   const dest=view.pick(e.clientX,e.clientY)
   if(residence){
@@ -634,6 +721,7 @@ canvas.onclick=e=>{
 }
 canvas.onpointercancel=()=>{pointer=null;tapped=false}
 canvas.onwheel=e=>{
+  if(street){e.preventDefault();street.zoom(Math.exp(e.deltaY*.001));return}
   if(front||menu||room)return
   e.preventDefault();overview=false;zoom=clamp(zoom*Math.exp(e.deltaY*.0016),.44,1.95);drawHUD()
 }
@@ -676,7 +764,8 @@ function advance(dt){
     const {place,interact}=trip
     stopTrip();remember()
     if(place){
-      if(interact&&!place.room)placeActions(place)
+      if(interact&&place.street)enterStreet()
+      else if(interact&&!place.room)placeActions(place)
       else toast('到了，'+place.name)
     }
   }
@@ -685,6 +774,14 @@ function advance(dt){
 let prev=0
 function frame(ms){
   const dt=Math.min(.12,(ms-prev)/1000);prev=ms
+  if(street){
+    street.draw(dt,keys,joy,view.ratio)
+    const show=!front&&street.atGate&&!street.meeting
+    if(show!==!!float.firstChild){
+      float.innerHTML=show?btn('streetVisit','walk','等朋友　45 分钟 · 体力 −5','action hot'):''
+    }
+    requestAnimationFrame(frame);return
+  }
   if(editing||(front&&!peek)||!photoLayer.hidden){requestAnimationFrame(frame);return}
   const moving=advance(dt),ratio=view.ratio
   const pos=room?inside:trip?.point||s.pos
@@ -693,12 +790,19 @@ function frame(ms){
     const span=Math.max(l.width*1.14,ratio*(l.depth+3.1)*1.23)
     view.focus([l.width/2,l.depth/2+.12],span,true,0,1.01,dt)
   }else if(room)view.focus([0,0],Math.max(15.9,ratio*12.2),true,0,.53,dt)
-  else if(peek){
+  else if(peek?.featured){
+    const stacked=innerWidth<=720
+    const freeW=stacked?innerWidth:innerWidth-panel.offsetWidth-20
+    const freeH=stacked?innerHeight-panel.offsetHeight:innerHeight
+    const size=innerWidth*Math.max(11/freeW,(view.heights[peek.id]+3.2)/Math.max(1,freeH))
+    const frame={dx:(innerWidth-freeW)/2,dy:(innerHeight-freeH)/2,height:view.heights[peek.id]*.47}
+    view.focus(peek.at,size,true,peek.angle+(stacked?.215:.145),stacked?.32:.206,dt,frame)
+  }else if(peek){
     const size=isSmall()?27:Math.max(26,ratio*19)
-    view.focus([peek.at[0]+(isSmall()?0:size*.15),peek.at[1]+(isSmall()?size*.33:-2)],size,snap,-.24,.535,dt)
-
+    const a=-.24,offset=isSmall()?0:size*.15
+    view.focus([peek.at[0]+offset*Math.cos(a),peek.at[1]-offset*Math.sin(a)+(isSmall()?size*.33:-2)],size,snap,a,.535,dt)
   }else if(overview){
-    view.focus([3,2],Math.max(132,ratio*88),snap,0,1,dt)
+    view.focus([-7,-4],Math.max(ratio<.83?165:196,ratio*133),snap,0,1.32,dt)
   }else{
     const width=Math.max(isSmall()?22:32,ratio*21)*zoom
     view.focus(pos,width,snap,cameraAngle,cameraPitch,dt)
@@ -712,12 +816,15 @@ function frame(ms){
 async function boot(){
   const [pack,mod]=await Promise.all([import('./cities/shangcheng.js'),import('./view.js')])
   ;({district,years,ids,stories:builtin}=pack)
-  store=createLocalStore(data=>years.includes(data?.year)&&validLife(data,district(data.year)))
+  store=createLocalStore(data=>years.includes(data?.year)&&validLife(data,district(data.year)),undefined,
+    data=>years.includes(data?.year)?migrateLife(data,district(data.year)):null)
   try{const t=localStorage.getItem('dream_world.stories');if(t&&t!=='[]')custom=parsePack(t,ids).filter(st=>!builtin.some(b=>b.id===st.id))}catch{}
   view=mod.createView(canvas);setup();welcome()
   window.addEventListener('resize',()=>{view.resize();snap=true})
   frame(performance.now());$('#loading').hidden=true
-  window.dreamStats=()=>view.stats()
+  window.dreamStats=()=>({...view.stats(),street:street?.stats()})
+  if(location.hash==='#wujiang')await enterStreet()
+  else if(location.hash==='#mixc')describe('mixc')
 }
 async function soloPiano(direct){
   editing=true

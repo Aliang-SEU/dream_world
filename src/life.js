@@ -1,6 +1,7 @@
 import {validVisits,settleVisit} from './cities/visits.js'
 import {validHomes} from "./home/design.js"
 import {clamp} from './world.js'
+import {shangchengV1,relocateV1} from './cities/shangcheng-v1.js'
 export const familyOptions=['独自生活','与家人同住','二人世界','有儿女']
 export const ageOK=(age,family)=>Number.isInteger(age)&&age>=6&&age<=90&&familyOptions.includes(family)&&(age>=18||family===familyOptions[1])&&(age>=22||family!==familyOptions[3])
 export const rides=s=>['walk',...(s.age>=12?['bike']:[]),...(s.year>=2006&&s.age>=16?['ebike']:[])]
@@ -8,7 +9,7 @@ export const funds=(year,base)=>Math.sign(base)*Math.max(base?1:0,Math.round(Mat
 export const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
 export function createLife({name,year,age,family},world){
   if(!ageOK(age,family)||typeof name!=="string"||name.trim().length>24||!name.trim()||year!==world.year)throw Error('请检查人物资料')
-  return {name:name.trim(),year,age,family,area:world.id,pos:[...world.places.home.curb],day:1,minute:450,
+  return {name:name.trim(),year,age,family,area:world.id,mapVersion:world.version??1,pos:[...world.places.home.curb],day:1,minute:450,
     money:funds(year,560),mood:72,energy:100,mode:'walk',earned:0,bond:30,skill:0,
     visited:[],finished:[],journal:['在采荷安顿下来。'],house:'',yard:false,trips:0,photo:false}
 }
@@ -17,11 +18,23 @@ export function validLife(s,world){
   const text=(v,n)=>typeof v==='string'&&v.length>0&&v.length<=n
   const ids=(v,n)=>Array.isArray(v)&&v.length<=n&&v.every(x=>text(x,80)&&/^[a-z][a-z0-9_.-]*$/.test(x))
   return !!s&&text(s.name,24)&&ageOK(s.age,s.family)&&s.area===world.id&&s.year===world.year&&
-  Array.isArray(s.pos)&&s.pos.length===2&&s.pos.every(Number.isFinite)&&world.project(s.pos).d<2.5&&
+  (s.mapVersion===undefined?1:s.mapVersion)===(world.version??1)&&
+  Array.isArray(s.pos)&&s.pos.length===2&&s.pos.every(Number.isFinite)&&world.project(s.pos)?.d<2.5&&
   int(s.day,1)&&int(s.minute,0,1440)&&int(s.money,0)&&int(s.earned,0)&&int(s.mood,0,100)&&
   int(s.energy,0,100)&&int(s.bond,0,100)&&int(s.skill,0)&&int(s.trips,0)&&rides(s).includes(s.mode)&&
   ids(s.visited,2000)&&ids(s.finished,4000)&&Array.isArray(s.journal)&&s.journal.length<=80&&s.journal.every(x=>text(x,500))&&
   ['','flat','villa','house'].includes(s.house)&&(!s.house||s.age>=18)&&(!s.yard||!!s.house)&&typeof s.yard==='boolean'&&typeof s.photo==='boolean'&&validHomes(s)&&validVisits(s)
+}
+// A missing mapVersion identifies the original grid, even if a position
+// happens to coincide with a street on the replacement map. The store
+// validates the returned data against the current map before exposing it.
+export function migrateLife(s,world){
+  const version=s?.mapVersion===undefined?1:s.mapVersion
+  if(version===(world.version??1))return s
+  if(version!==1||world.version!==2||world.id!=='hangzhou.shangcheng'||world.year!==2026)return null
+  const old=shangchengV1()
+  if(!validLife(s,old))return null
+  return {...s,mapVersion:2,pos:relocateV1(s.pos,world)}
 }
 export function record(s,note){
   s.journal.unshift('第'+s.day+'天 '+clock(s.minute)+'　'+note)

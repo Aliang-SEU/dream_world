@@ -1,3 +1,4 @@
+import {boatTracks} from './cities/waters.js'
 import {outdoorPhoto} from './photos.js'
 import * as T from 'three'
 import {scenery} from './cities/scenery.js'
@@ -49,8 +50,7 @@ export function createView(canvas){
       const obj=traveller(k,area.year,30);obj.scale.setScalar(scale)
       traffic.add(obj);coords.push({obj,k,path,period})
     }
-    for(let i=0;i<4;i++)extra('boat',[[-48-i*3,-42],[-48-i*2,9]],30+i*8,.85+i*.05)
-    for(let i=0;i<3;i++)extra('boat',[[-39,58+i*4],[81,-6+i*4]],56+i*7,1.45)
+    boatTracks.forEach((track,i)=>extra('boat',track,30+i*7,i<3?.8:1.32))
     flow=createTraffic(world,s.pos)
     for(const a of flow.agents){
       const obj=traveller(a.k,area.year,a.id%6===3?66:30,1+a.id%7)
@@ -65,7 +65,7 @@ export function createView(canvas){
       }
     }
   }
-  function focus([x,z],width,instant=false,angle=0,tilt=.76,dt=.016){
+  function focus([x,z],width,instant=false,angle=0,tilt=.76,dt=.016,framing=null){
     const t=instant?1:1-Math.exp(-dt*6.6)
     span+=(width-span)*t;camX+=(x-camX)*t;camZ+=(z-camZ)*t;yaw+=(angle-yaw)*t;pitch+=(tilt-pitch)*t
     camera=indoor?ortho:perspective
@@ -73,12 +73,20 @@ export function createView(canvas){
     if(indoor){
       ortho.left=-span/2;ortho.right=span/2;ortho.top=span/(ratio*2);ortho.bottom=-ortho.top
     }else{
+      // Tall screens need a greater camera distance for a district-wide
+      // shot. Keep the whole map in the frustum without reducing precision
+      // in street-level views.
+      perspective.near=Math.max(.08,range-260)
+      perspective.far=Math.max(500,range+260)
       perspective.aspect=ratio
+      // Frame the building in the unobstructed part of the viewport.
+      if(framing)perspective.setViewOffset(w,h,framing.dx,framing.dy,w,h)
+      else if(perspective.view?.enabled)perspective.clearViewOffset()
       haze.near=range*.86
-      haze.far=range+Math.min(76,Math.max(26,range*.96))
+      haze.far=range+(framing?14:Math.min(76,Math.max(26,range*.96)))
     }
     scene.fog=indoor?null:haze
-    const yt=indoor?1.45:.6
+    const yt=indoor?1.45:framing?.height??.6
     camera.position.set(camX+range*Math.sin(yaw)*Math.cos(pitch),yt+range*Math.sin(pitch),camZ+range*Math.cos(yaw)*Math.cos(pitch))
     camera.lookAt(camX,yt,camZ);camera.updateProjectionMatrix();camera.updateMatrixWorld()
   }
@@ -195,7 +203,7 @@ export function createView(canvas){
         let n=0
         for(const item of all){
           if(!full&&!volume.intersectsSphere(item.ball))continue
-          if(!full&&!inspect&&!cover&&span<85&&sight.intersectBox(item.box,hit)&&hit.distanceTo(camera.position)<maxD)continue
+          if(mesh.name!=='wujiang'&&!full&&!inspect&&!cover&&span<85&&sight.intersectBox(item.box,hit)&&hit.distanceTo(camera.position)<maxD)continue
           mesh.setMatrixAt(n++,item.matrix)
         }
         mesh.count=n;mesh.visible=n!==0;mesh.instanceMatrix.needsUpdate=true
@@ -206,7 +214,15 @@ export function createView(canvas){
     }
     renderer.render(scene,camera)
   }
-  return {load,draw,focus,screen,pick,homeItem,line,enter,resize,move:(...args)=>flow.move(...args),get ratio(){return ratio},get span(){return span},
+  async function street(){
+    const {streetScene}=await import('./cities/wujiang-walk.js')
+    renderer.shadowMap.needsUpdate=true
+    return streetScene(renderer,root=>{
+      free(root)
+      renderer.shadowMap.needsUpdate=true
+    })
+  }
+  return {street,load,draw,focus,screen,pick,homeItem,line,enter,resize,move:(...args)=>flow.move(...args),get ratio(){return ratio},get span(){return span},
     get spots(){return indoor?.userData?.spots||[]},
     get heights(){return layer?.userData.heights},stats:()=>({vehicles:flow?.agents.filter(a=>a.brake).length,...renderer.info.render,...renderer.info.memory,slots:layer?.userData.slots.length||0,facades:layer?.children.filter(m=>m.isInstancedMesh&&m.material.map).map(m=>m.name)||[]})}
 }

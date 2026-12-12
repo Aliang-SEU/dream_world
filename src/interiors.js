@@ -1,3 +1,4 @@
+import {rink} from './cities/mixc-rink.js'
 import {halls} from './cities/halls.js'
 import {terraces} from './cities/terraces.js'
 import * as THREE from 'three'
@@ -899,6 +900,7 @@ export function interior(kind, year = 2026) {
   else{
     room(b,kind)
     if(kind==='home')home(b,year)
+    else if(kind==='mixc')spots=rink(b)
     else if(furniture[kind]){
       ;({hefang,hutang:pharmacy,theatre,in77:shopping})[kind](b)
       spots=furniture[kind].map(([label,x,y,z])=>({label,x,y,z}))

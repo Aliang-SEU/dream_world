@@ -1,4 +1,5 @@
 const symbols={
+  bag:'M5 7h14l2 14H3L5 7Zm3 2V6a4 4 0 0 1 8 0v3',
   piano:'M2 5h20v14H2zM8 5v14m8-14v14M6 5v8h4V5m4 0v8h4V5',
   undo:"M4 11V4m0 7h7M4 11q4-6 9-5c9 1 9 13 0 13H9",redo:"M20 11V4m0 7h-7m7 0q-4-6-9-5c-9 1-9 13 0 13h4",rotate:"M19 4v6h-6m6 0a8 8 0 1 0 .5 5",
   design:"M3 21V3h18v18H3Zm0-9h5m4 0h9m-8 0V3M8 16v5",

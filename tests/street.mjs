@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import {mkdir,readFile} from 'node:fs/promises'
+import {chromium} from 'playwright-core'
+import {serve} from '../tools/serve.mjs'
+import {createLife,validLife} from '../src/life.js'
+import {createLocalStore} from '../src/local.js'
+import {district} from './district.mjs'
+
+const world=district(2026),profile=createLife({name:'小荷',age:25,year:2026,family:'独自生活'},world)
+profile.pos=world.places.wujiang.curb
+const store=createLocalStore(s=>validLife(s,world),null)
+const story=JSON.parse(await readFile('examples/umbrella.json','utf8'))
+Object.assign(story,{id:'hangzhou.street',place:'wujiang'})
+const server=process.env.STREET_URL?null:await serve()
+const root=new URL(process.env.STREET_URL||'http://127.0.0.1:'+server.address().port+'/')
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
+const phone=!!process.env.PHONE
+const page=await browser.newPage({viewport:phone?{width:390,height:844}:{width:1440,height:840},isMobile:phone,hasTouch:phone})
+page.setDefaultTimeout(60000)
+const requests=[],errors=[]
+page.on('request',r=>{
+  if(r.method()!=='GET'||new URL(r.url()).origin!==root.origin)errors.push(r.url())
+  requests.push(r.url())
+})
+page.on('pageerror',e=>errors.push(e.message))
+page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,360))})
+const btn=(id,root='')=>page.locator(root+' button[data-do="'+id+'"]:visible').first()
+const cmd=(id,root)=>btn(id,root).click()
+const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dream_world.save.auto'))?.data)
+const street=()=>page.evaluate(()=>window.dreamStats().street)
+const shot=name=>page.screenshot({path:'test-results/'+(phone?'phone-':'')+'street-'+name+'.jpg',quality:93})
+const direct=async hash=>{
+  await page.goto('about:blank')
+  await page.goto(new URL(hash,root).href)
+}
+const skate=async()=>{
+  for(let i=0;i<5;i++)await page.locator('dialog.mixc-rink [data-skate="target"]:enabled').click()
+  await page.locator('dialog.mixc-rink').waitFor({state:'detached'})
+}
+await mkdir('test-results',{recursive:true})
+try{
+  await page.goto(root.href)
+  await btn('create').waitFor()
+  assert.ok(!requests.some(url=>/wujiang-walk-|mixc-rink-|mixc\.jpg/.test(url)))
+  await direct('#wujiang')
+  await btn('exitStreet').waitFor()
+  assert.equal((await street()).index,0)
+  assert.ok(requests.some(url=>url.includes('wujiang-walk-')))
+  await shot('road')
+  for(const i of [1,2,3,0]){
+    await cmd('streetAt:'+i)
+    assert.equal((await street()).index,i)
+    assert.equal(await btn('streetAt:'+i).getAttribute('aria-pressed'),'true')
+  }
+  const start=await street()
+  await cmd('streetZoomIn')
+  assert.ok((await street()).mag<1)
+  await page.keyboard.down('w')
+  await page.waitForFunction(z=>window.dreamStats().street.z<z-.08,start.z)
+  await page.keyboard.up('w')
+  await page.mouse.move(170,300);await page.mouse.down()
+  await page.mouse.move(270,335);await page.mouse.up()
+  assert.notEqual((await street()).yaw,start.yaw)
+  await page.keyboard.press('Escape')
+  await btn('create').waitFor()
+  assert.equal(await street(),undefined)
+  await cmd('street');await cmd('exitStreet')
+  assert.equal(await saved(),undefined)
+  console.log('PASS 街景按需加载、四个视角、移动、拖动、缩放、退出重进')
+  await direct('#mixc')
+  await btn('tryRink').waitFor()
+  await page.waitForFunction(()=>window.dreamStats().facades.includes('mixc'))
+  await shot('mixc')
+  await cmd('tryRink');await skate()
+  await cmd('close')
+  assert.equal(await saved(),undefined)
+  console.log('PASS 杭州万象城局部贴图与免建档试滑')
+  await page.evaluate(([text,story])=>{
+    localStorage.setItem('dream_world.save.auto',text)
+    localStorage.setItem('dream_world.stories',JSON.stringify([story]))
+  },[store.exportJSON(profile),story])
+  await page.reload()
+  await cmd('load:auto');await cmd('interact')
+  await cmd('streetStory')
+  await btn('story:hangzhou.street').waitFor()
+  await cmd('interact','#panel')
+  await cmd('streetAt:1');await cmd('streetVisit');await cmd('exitStreet')
+  assert.equal((await saved()).minute,profile.minute)
+  await cmd('interact');await cmd('streetAt:1');await cmd('streetVisit')
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('dream_world.save.auto')).data.visited.includes('wujiang'))
+  await cmd('exitStreet')
+  const after=await saved()
+  assert.equal(after.minute,profile.minute+45)
+  assert.equal(after.energy,profile.energy-5)
+  console.log('PASS 婺江路站投稿故事、取消和等朋友结算')
+  await cmd('ride:ebike');await cmd('overview')
+  const pin=page.locator('#pins .featured[data-id="mixc"]')
+  await pin.waitFor({state:'visible'})
+  assert.equal(await pin.innerText(),'杭州万象城')
+  await page.waitForTimeout(2400)
+  await shot('overview')
+  assert.ok(await page.evaluate(()=>window.dreamStats().triangles>400000),'俯瞰应绘制街区几何')
+  assert.ok(await pin.evaluate(el=>{
+    const {left,right,top,height}=el.getBoundingClientRect()
+    return [left+7,right-7].every(x=>el.contains(document.elementFromPoint(x,top+height/2)))
+  }),'整个万象城标签应可点击')
+  await pin.click();await btn('go:mixc').waitFor()
+  await cmd('guide','#panel')
+  assert.equal(await page.locator('#panel .entry').first().getAttribute('data-do'),'place:mixc')
+  await cmd('place:mixc','#panel');await cmd('photo:mixc')
+  await page.waitForFunction(()=>document.querySelector('.fullpic')?.naturalWidth===1280)
+  await cmd('pClose');await cmd('go:mixc')
+  await page.waitForFunction(()=>document.querySelector('#float [data-do=interact]')?.textContent.includes('杭州万象城'))
+  assert.deepEqual((await saved()).pos,world.places.mixc.curb)
+  await shot('arrival')
+  await cmd('interact');await cmd('spot:1');await skate()
+  assert.equal((await saved()).rounds.mixc,1)
+  await cmd('leave')
+  assert.deepEqual(errors,[])
+  console.log('PASS 万象城地图标记、图鉴置顶、实拍、导航进门与滑冰结算')
+}catch(e){
+  console.error(errors,await page.locator('body').innerText(),await saved())
+  await shot('failure')
+  throw e
+}finally{await browser.close();server?.close()}

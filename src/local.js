@@ -47,33 +47,42 @@ function defaultStorage() {
 /**
  * A successful save/remove updates the session. Check persistent separately
  * before reporting that a change will survive closing the tab.
+ * migrate receives detached, structurally checked data on reads and imports
+ * only. A save or export must already conform to the current game schema.
  */
-export function createLocalStore(validate, storage = defaultStorage()) {
+export function createLocalStore(validate, storage = defaultStorage(), migrate) {
   if (typeof validate !== 'function') throw new TypeError('需要提供游戏数据校验函数。');
+  if (migrate !== undefined && typeof migrate !== 'function') throw new TypeError('需要提供存档迁移函数。');
   const cache = new Map();
   let persistent = !!storage;
 
-  function checkRecord(record) {
+  function checkRecord(record, upgrade) {
     checkTree(record);
     if (record?.type !== TYPE) throw new Error('请选择本游戏导出的存档。');
     if (record.version !== VERSION) throw new Error('此存档版本暂不支持。');
     if (!Number.isSafeInteger(record.savedAt) || record.savedAt < 0 || record.savedAt > 8.64e15) {
       throw new Error('存档时间无效。');
     }
-    const { data } = record;
-    if (data && typeof data === 'object' && !Array.isArray(data)) {
-      try { if (validate(data) === true) return record; }
-      catch { /* Normalize game-specific errors for the import dialog. */ }
+    const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
+    if (isObject(record.data)) {
+      try {
+        if (upgrade) {
+          record.data = upgrade(record.data);
+          checkTree(record);
+          checkSize(JSON.stringify(record));
+        }
+        if (isObject(record.data) && validate(record.data) === true) return record;
+      } catch { /* Normalize game-specific errors for the import dialog. */ }
     }
     throw new Error('游戏数据无效或不完整。');
   }
 
-  function decode(text) {
+  function decode(text, upgrade) {
     checkSize(text);
     let parsed;
     try { parsed = JSON.parse(text.replace(/^\uFEFF/, '')); }
     catch { throw new Error('无法读取 JSON，请检查存档是否完整。'); }
-    return checkRecord(parsed);
+    return checkRecord(parsed, upgrade);
   }
 
   function exportJSON(data) {
@@ -102,7 +111,7 @@ export function createLocalStore(validate, storage = defaultStorage()) {
     refresh(slot);
     if (cache.has(slot)) {
       try {
-        const { savedAt, data } = decode(cache.get(slot));
+        const { savedAt, data } = decode(cache.get(slot), migrate);
         return { slot, savedAt, data };
       } catch { /* Keep a corrupt slot isolated. Never delete it on read. */ }
     }
@@ -134,7 +143,7 @@ export function createLocalStore(validate, storage = defaultStorage()) {
     read(slot) { return SLOTS.includes(slot) ? entry(slot).data : null; },
     list() { return SLOTS.map(entry); },
     exportJSON,
-    parseJSON(text) { return decode(text).data; },
+    parseJSON(text) { return decode(text, migrate).data; },
     remove(slot) { return SLOTS.includes(slot) && change(slot, null); },
   };
 }

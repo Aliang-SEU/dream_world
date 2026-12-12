@@ -448,6 +448,11 @@ function pose(parts, mode, age, time, moving) {
     parts['foot' + s].rotation.x = angle + (riding ? 0 : lift * 0.176)
   }
 }
+export function parkedCycle(electric=true) {
+  const group=new THREE.Group()
+  cycle(group,electric)
+  return group
+}
 function cycle(group, electric) {
   const b = new Batch(),
     frame = electric ? jade : 0xa24131,

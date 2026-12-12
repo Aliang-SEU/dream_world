@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node tests/local.mjs && node tests/contributions.mjs && node tests/world.mjs && node tests/plans.mjs && node tests/walk.mjs && node tests/design.mjs && node tests/traffic.mjs && node tests/visits.mjs && npm run build && node tests/check.mjs && node tests/home.mjs",
+    "test": "node tests/local.mjs && node tests/contributions.mjs && node tests/world.mjs && node tests/lots.mjs && node tests/plans.mjs && node tests/walk.mjs && node tests/design.mjs && node tests/traffic.mjs && node tests/visits.mjs && npm run build && node tests/check.mjs && node tests/home.mjs",
     "test:piano": "node tests/piano.mjs",
     "test:routes": "node tests/routes.mjs",
     "test:venues": "node tests/venues.mjs",
-    "dev": "node tools/serve.mjs"
+    "dev": "node tools/serve.mjs",
+    "test:street": "node tests/street.mjs"
   },
   "dependencies": {
     "three": "0.170.0"

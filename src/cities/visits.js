@@ -1,12 +1,14 @@
 // A place retains both its one-time story and repeatable work. Only plain
 // counters and goods go in the save, never handlers or scene geometry.
 export const rooms={
+  mixc:'杭州万象城 · 冰场',
   in77:'湖滨银泰 · 中庭',theatre:'杭州大剧院 · 舞台',hefang:'河坊街 · 伞铺',hutang:'胡庆余堂 · 药堂',
   market:'四季青 · 服装档口',station:'杭州站 · 候车厅',damanong:'大马弄 · 菜场',
   hubin:'湖滨 · 游船码头',wushan:'城隍阁 · 观景层',fengshan:'凤山 · 水城门',sun:'国际会议中心 · 露台'
 }
-export const mainSpot={in77:'搭配橱窗',theatre:'弹钢琴',hefang:'绘纸伞',hutang:'百子柜寻字',market:'缝衣',station:'帮人找车次',damanong:'称菜',hubin:'解缆游湖',wushan:'望远镜取景',fengshan:'拼石桥',sun:'拍城市剪影'}
+export const mainSpot={mixc:'滑冰',in77:'搭配橱窗',theatre:'弹钢琴',hefang:'绘纸伞',hutang:'百子柜寻字',market:'缝衣',station:'帮人找车次',damanong:'称菜',hubin:'解缆游湖',wushan:'望远镜取景',fengshan:'拼石桥',sun:'拍城市剪影'}
 const notes={
+  mixc:'你踩着冰刀绕场滑行，身后留下一道弧线。',
   in77:'把最后一件单品放进橱窗，路过的女孩停下来拍了张照。',theatre:'在空荡的剧场弹完了一段旋律，台下有人轻轻鼓掌。',
   hefang:'新画的伞面晾好了，阿琴托你带到湖滨银泰。',hutang:'顺着抽屉上的旧字，读懂了百子柜的排列。',
   market:'把最后一针收好，师傅送了一块绸料，可以带去河坊街做伞。',station:'在大屏上找到了对应车次，旅客赶上了检票。',
@@ -14,6 +16,7 @@ const notes={
   fengshan:'最后一块石头合上，桥拱稳稳地立住了。',sun:'光影经过取景框，留下了一张江畔纪念照。'
 }
 const extra={
+  mixc:[['试穿冰鞋','系紧鞋带，扶着围栏在冰上站稳。'],['喝热巧克力','捧着热巧克力，看冰面上交错的弧线。']],
   in77:[['逛二楼','扶梯尽头有一整排落地窗，窗外是平海路的梧桐。'],['试香','闻到一阵桂花香，记住了回家要买的礼物。']],
   theatre:[['听彩排','坐在左侧第三排，听完了今天的第一段钢琴试音。'],['看灯光','追光灯划过黑色的琴盖，照亮舞台边缘。']],
   hefang:[['试撑纸伞','伞柄在掌心转了一圈，透过伞面看见午后的日光。'],['调颜色','阿琴教你把花青兑淡，画西湖的远山。']],
@@ -52,6 +55,7 @@ export function settleVisit(s,a){
   if(a.use)s.bag={...s.bag,[a.use]:s.bag[a.use]-1}
 }
 export async function play(kind,round,done,cancel){
+  if(kind==='mixc')return (await import('./mixc-rink.js')).playRink(round,done,cancel)
   if(kind==='theatre'){
     const {openPiano}=await import('./piano.js')
     return openPiano({inGame:true,onExit:title=>title?done(title):cancel()})

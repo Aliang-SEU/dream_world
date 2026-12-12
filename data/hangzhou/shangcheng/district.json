@@ -1,287 +1,214 @@
 {
   "id": "hangzhou.shangcheng",
   "name": "杭州 · 上城",
-  "version": 1,
+  "version": 2,
   "years": [
     2026
   ],
   "nodes": {
-    "a": [
-      -33,
-      -32
-    ],
-    "b": [
-      -17,
-      -32
-    ],
-    "c": [
-      0,
-      -32
-    ],
-    "d": [
-      17,
-      -32
-    ],
-    "plot": [
-      34,
-      -32
-    ],
-    "f": [
-      51,
-      -32
-    ],
-    "hubin": [
-      -33,
-      -16
-    ],
-    "in77": [
-      -17,
-      -16
-    ],
-    "g": [
-      0,
-      -16
-    ],
-    "home": [
-      17,
-      -16
-    ],
-    "h": [
-      34,
-      -16
-    ],
-    "i": [
-      51,
-      -16
-    ],
-    "j": [
-      -33,
-      0
-    ],
-    "hefang": [
-      -25,
-      0
-    ],
-    "hutang": [
-      -13,
-      0
-    ],
-    "k": [
-      0,
-      0
-    ],
-    "market": [
-      17,
-      0
-    ],
-    "theatre": [
-      34,
-      0
-    ],
-    "wushan": [
-      -33,
-      16
-    ],
-    "damanong": [
-      -17,
-      16
-    ],
-    "station": [
-      0,
-      16
-    ],
-    "l": [
-      17,
-      16
-    ],
-    "m": [
-      -33,
-      32
-    ],
-    "fengshan": [
-      -17,
-      32
-    ],
-    "n": [
-      -1,
-      27
-    ],
-    "o": [
-      46,
-      -7
-    ],
-    "p": [
-      -40,
-      9
-    ],
-    "q": [
-      -36,
-      -6
-    ],
-    "r": [
-      -37,
-      -22
-    ],
-    "s": [
-      -38,
-      -32
-    ],
-    "t": [
-      -33,
-      42
-    ],
-    "u": [
-      -9,
-      34
-    ]
+    "fengWest": [-54.067, -47.867],
+    "fengYan": [-42.667, -48.4],
+    "zhongBei": [-32.667, -49.067],
+    "fengZhong": [-24, -50.333],
+    "fengJian": [-7.533, -50.267],
+    "wan": [1.333, -49.733],
+    "fengHuan": [9.333, -48.667],
+    "fengShuang": [15.333, -48.933],
+    "fengQiu": [28.667, -49.133],
+    "fengTang": [49.333, -50.133],
+    "qingWest": [-51.067, -36.267],
+    "qingYan": [-42.8, -37.133],
+    "xiang": [-31.4, -36.333],
+    "qingZhong": [-23, -36.133],
+    "qingJian": [-8, -35.667],
+    "wen": [1.867, -35.333],
+    "qingHuan": [9.667, -35.067],
+    "qingShuang": [15.667, -34.867],
+    "qingQiu": [29.333, -34.667],
+    "plot": [41.133, -34.533],
+    "qingTang": [50.333, -33.667],
+    "qianjiang": [56, -30.4],
+    "tunnel": [73, -21.333],
+    "xihuNorth": [-47.4, -28.467],
+    "in77": [-42.533, -27.733],
+    "cha": [-31.067, -28.2],
+    "pingZhong": [-22.667, -28.2],
+    "pingJian": [-8.333, -28.067],
+    "hubin": [-42.2, -19.267],
+    "jieYan": [-37.333, -19.067],
+    "zhongshan": [-31.067, -19.067],
+    "jieZhong": [-22.133, -18.8],
+    "jieJian": [-9.333, -17.533],
+    "heng": [1.467, -17.333],
+    "jieHuan": [8.133, -13.733],
+    "hanghai": [14.267, -12.733],
+    "market": [22.533, -13.6],
+    "jieQiu": [30.533, -12],
+    "jieWan": [40.333, -8.533],
+    "civic": [47.333, -3.2],
+    "sun": [50.8, -1.533],
+    "caiHuan": [9.333, -24],
+    "caiShuang": [15.667, -23.933],
+    "home": [22, -23.933],
+    "caiQiu": [30, -24.133],
+    "hai": [37.333, -23.4],
+    "caiTang": [50, -22.333],
+    "taiZhong": [-21.667, -10.933],
+    "taiJian": [-11, -10.667],
+    "taiHuan": [5, -7.533],
+    "lakeGate": [-48, -7.533],
+    "ding": [-42, -8.2],
+    "xiYan": [-30.4, -8.133],
+    "xiZhong": [-21.4, -7.667],
+    "station": [-10, -4.8],
+    "heZhong": [-19.667, 5.533],
+    "heJian": [-12.333, 6.6],
+    "damanong": [-30.467, 22],
+    "wangJian": [-19, 22],
+    "wangHuan": [-7.867, 24.667],
+    "wangQiu": [0.667, 24],
+    "qianWang": [14.933, 31.2],
+    "riverWang": [22.8, 39.467],
+    "gateWest": [-38, 41.667],
+    "fengshan": [-23.467, 41.667],
+    "southGate": [-14.267, 41.733],
+    "southQiu": [-7.333, 40],
+    "southPort": [8.667, 48.667],
+    "wuSquare": [-41.733, 5.333],
+    "hefang": [-30.4, 5.4],
+    "qingJiang": [28.133, -1.867],
+    "wangEast": [28.667, 6.933],
+    "wujiang": [12.467, 12.667],
+    "xinye": [46.667, -15.267],
+    "newTown": [37.8, 2.4],
+    "qianCheng": [31.333, 11.2],
+    "qianSouth": [27.667, 15.667],
+    "qianWu": [22.667, 23.8],
+    "stationEast": [1.6, 0.667],
+    "jiangCheng": [-5.733, 14.333],
+    "shanGate": [-51.467, 5.933],
+    "academy": [-52.667, 23.667],
+    "nanshan": [-58.2, 29.933],
+    "leifengPath": [-70.2, 32.067],
+    "sudiSouth": [-79.533, 30.2],
+    "theatre": [55, -7.933],
+    "cheng": [42.267, 6.2],
+    "jiangjin": [54.667, -12.533],
+    "wanxiang": [60.133, -16.667],
+    "riverMall": [67.467, -14.733],
+    "wuRiver": [31.467, 32.333],
+    "riverDeck": [57.333, 6.333],
+    "yangtai": [61.467, 0.867],
+    "wangJiang": [6.533, 6.2],
+    "wuMetro": [18, 18.733],
+    "qu": [-94.067, -24.6],
+    "bei": [-75.333, -38],
+    "broken": [-59.933, -42.133],
+    "lakeBend": [-53.2, -35.6],
+    "pierWalk": [-50.667, -12.067],
+    "liu": [-56.8, 5.333],
+    "liulang": [-55.867, 18.667],
+    "hutang": [-24, 5.4],
+    "dajing": [-31.333, 12.8],
+    "daJingWest": [-44.667, 16],
+    "wushan": [-38.933, 18],
+    "mount": [-42, 32],
+    "sudiBay": [-86.067, 16.4],
+    "sudiMid": [-91.8, -4.4],
+    "sudiNorth": [-96.2, -19.8],
+    "gushan": [-84.067, -20.4],
+    "bai": [-76.333, -22.6],
+    "duan": [-66.467, -34.933],
+    "baiEast": [-63.533, -38.4]
   },
   "roads": [
-    [
-      "a",
-      "b",
-      "c",
-      "d",
-      "plot",
-      "f"
-    ],
-    [
-      "hubin",
-      "in77",
-      "g",
-      "home",
-      "h",
-      "i"
-    ],
-    [
-      "j",
-      "hefang",
-      "hutang",
-      "k",
-      "market",
-      "theatre"
-    ],
-    [
-      "wushan",
-      "damanong",
-      "station",
-      "l"
-    ],
-    [
-      "m",
-      "fengshan",
-      "n",
-      "l",
-      "theatre",
-      "o",
-      "i"
-    ],
-    [
-      "a",
-      "hubin",
-      "j",
-      "wushan",
-      "m",
-      "t",
-      "u",
-      "fengshan"
-    ],
-    [
-      "b",
-      "in77",
-      "hutang",
-      "damanong",
-      "fengshan"
-    ],
-    [
-      "c",
-      "g",
-      "k",
-      "station",
-      "n"
-    ],
-    [
-      "d",
-      "home",
-      "market",
-      "l"
-    ],
-    [
-      "plot",
-      "h",
-      "theatre"
-    ],
-    [
-      "f",
-      "i"
-    ]
+    ["fengWest", "fengYan", "zhongBei", "fengZhong", "fengJian", "wan", "fengHuan", "fengShuang", "fengQiu", "fengTang"],
+    ["qingWest", "qingYan", "xiang", "qingZhong", "qingJian", "wen", "qingHuan"],
+    ["qingHuan", "qingShuang", "qingQiu", "plot", "qingTang", "qianjiang", "tunnel"],
+    ["xihuNorth", "in77", "cha", "pingZhong", "pingJian"],
+    ["hubin", "jieYan", "zhongshan", "jieZhong", "jieJian", "heng", "jieHuan"],
+    ["jieHuan", "hanghai", "market", "jieQiu", "jieWan", "civic", "sun"],
+    ["caiHuan", "caiShuang", "home", "caiQiu", "hai", "caiTang"],
+    ["taiZhong", "taiJian", "taiHuan"],
+    ["lakeGate", "ding", "xiYan", "xiZhong", "station"],
+    ["heZhong", "heJian"],
+    ["damanong", "wangJian", "wangHuan", "wangQiu", "qianWang", "riverWang"],
+    ["gateWest", "fengshan", "southGate", "southQiu", "southPort"],
+    ["fengYan", "qingYan", "in77", "jieYan", "ding", "wuSquare"],
+    ["zhongBei", "xiang", "cha", "zhongshan", "xiYan", "hefang"],
+    ["fengZhong", "qingZhong", "pingZhong", "jieZhong", "taiZhong", "xiZhong", "heZhong", "wangJian", "fengshan"],
+    ["fengJian", "qingJian", "pingJian", "jieJian", "taiJian", "station", "heJian", "wangJian"],
+    ["taiHuan", "qingJiang", "wangEast"],
+    ["wan", "wen", "heng", "taiJian"],
+    ["fengQiu", "qingQiu", "caiQiu", "jieQiu", "qingJiang", "wujiang", "wangQiu", "southQiu"],
+    ["fengTang", "qingTang", "caiTang"],
+    ["caiTang", "xinye", "jieWan", "newTown", "qianCheng", "qianSouth", "qianWu", "qianWang", "southPort"],
+    ["fengShuang", "qingShuang", "caiShuang", "hanghai"],
+    ["fengHuan", "qingHuan", "caiHuan", "jieHuan", "taiHuan", "stationEast", "jiangCheng", "wangHuan", "southGate"],
+    ["hubin", "lakeGate", "shanGate", "academy", "nanshan", "leifengPath", "sudiSouth"],
+    ["fengWest", "qingWest", "xihuNorth", "hubin"],
+    ["shanGate", "wuSquare"],
+    ["hai", "xinye", "theatre"],
+    ["qianjiang", "caiTang"],
+    ["cheng", "sun", "theatre", "jiangjin", "wanxiang", "tunnel"],
+    ["caiTang", "wanxiang", "riverMall"],
+    ["wuRiver", "riverDeck", "yangtai"],
+    ["stationEast", "wangJiang", "wujiang", "wuMetro", "qianWu", "wuRiver"],
+    ["civic", "newTown"],
+    ["wangEast", "qianCheng", "cheng"],
+    ["wangEast", "qianSouth"],
+    ["southPort", "riverWang"],
+    ["qu", "bei", "broken", "qingWest"]
   ],
   "paths": [
-    [
-      "s",
-      "r",
-      "hubin",
-      "q",
-      "j",
-      "p",
-      "wushan"
-    ]
+    ["qingWest", "lakeBend", "xihuNorth"],
+    ["hubin", "pierWalk", "lakeGate", "liu", "liulang", "nanshan"],
+    ["wuSquare", "hefang", "hutang", "heZhong"],
+    ["hefang", "dajing", "damanong"],
+    ["wuSquare", "daJingWest", "wushan", "damanong"],
+    ["wushan", "mount", "gateWest"],
+    ["liu", "shanGate"],
+    ["sudiSouth", "sudiBay", "sudiMid", "sudiNorth", "qu"],
+    ["qu", "gushan", "bai", "duan", "baiEast", "broken"],
+    ["theatre", "yangtai"]
   ],
-  "bus": [
-    "home",
-    "in77",
-    "hubin",
-    "hefang",
-    "station",
-    "market",
-    "theatre"
-  ],
+  "bus": ["home", "in77", "hubin", "hefang", "station", "market", "theatre", "mixc"],
   "places": [
     {
       "id": "home",
       "name": "采荷新村",
       "zone": "采荷",
-      "at": [
-        17,
-        -22
-      ],
+      "at": [22.133, -29.467],
       "kind": "flat",
       "priority": 1,
       "room": "home",
       "hint": "单元门边的车棚，窗下晒着刚洗好的床单。桌上留着一张湖边的旧照片。",
       "visit": "和家人吃饭",
       "note": "饭菜刚端上桌，一张老相片从相册里滑了出来。",
-      "curb": [
-        19.1,
-        -18.1
-      ]
+      "curb": [21.933, -25.933],
+      "angle": 0,
+      "scale": 0.91
     },
     {
       "id": "hubin",
       "name": "西湖 · 湖滨",
       "zone": "湖滨",
-      "at": [
-        -37,
-        -15
-      ],
+      "at": [-45.5, -20],
       "kind": "pier",
       "priority": 2,
       "hint": "穿过湖滨步行街，沿柳荫走到游船码头。湖面朝西铺开，摇橹船的水痕追着船尾。",
       "visit": "拍一张湖边合影",
       "note": "柳梢垂进了照片里。多年以后，你还会记得风是从湖面吹来的。",
       "room": "hubin",
-      "curb": [
-        -35.25,
-        -14.04
-      ]
+      "curb": [-43.8, -19.6],
+      "angle": 0,
+      "scale": 0.85
     },
     {
       "id": "in77",
       "name": "湖滨银泰 in77",
       "zone": "湖滨",
-      "at": [
-        -23,
-        -22
-      ],
+      "at": [-37.067, -32.467],
       "kind": "in77",
       "priority": 3,
       "room": "in77",
@@ -290,19 +217,15 @@
       "note": "一整条街的霓虹，被收进了小小一张橱窗倒影。",
       "job": "布置当季橱窗",
       "pay": 210,
-      "curb": [
-        -18.92,
-        -18.25
-      ]
+      "curb": [-40.4, -29.333],
+      "angle": 0,
+      "scale": 0.57
     },
     {
       "id": "hefang",
       "name": "河坊街",
       "zone": "清河坊",
-      "at": [
-        -26,
-        -5
-      ],
+      "at": [-35.667, 0.8],
       "kind": "silk",
       "priority": 4,
       "hint": "青石板路，骑楼下的木格窗。阿琴在伞铺里等一批新纸，街对面已经飘来葱包烩的香气。",
@@ -310,38 +233,30 @@
       "note": "一笔桃红停在了伞面。等桐油干透，就能撑着它去看雨。",
       "job": "帮伞铺赶货",
       "pay": 176,
-      "curb": [
-        -25.65,
-        -2.04
-      ]
+      "curb": [-32.667, 4.067],
+      "angle": -0.02,
+      "scale": 0.68
     },
     {
       "id": "hutang",
       "name": "胡庆余堂",
       "zone": "清河坊",
-      "at": [
-        -14,
-        -5
-      ],
+      "at": [-26.133, 9.8],
       "kind": "hutang",
       "priority": 9,
       "room": "hutang",
       "hint": "大井巷里的老药号。抬头看高墙上的大字，再去堂里看看细密的百子柜。",
       "visit": "参观老药号",
       "note": "从抽屉一开一合的声音里，记住了这间老字号。",
-      "curb": [
-        -14.91,
-        -2.22
-      ]
+      "curb": [-25.333, 6.933],
+      "angle": 3.04,
+      "scale": 0.71
     },
     {
       "id": "damanong",
       "name": "大马弄",
       "zone": "城南",
-      "at": [
-        -21,
-        11
-      ],
+      "at": [-35.267, 26.333],
       "kind": "market",
       "priority": 10,
       "hint": "酱货铺、炒货摊和装满青菜的竹篮挤在一起。许姐正找人帮她包货。",
@@ -350,38 +265,30 @@
       "job": "帮许姐包货",
       "pay": 160,
       "room": "damanong",
-      "curb": [
-        -19.09,
-        13.9
-      ]
+      "curb": [-31.867, 23.467],
+      "angle": 2.42,
+      "scale": 0.73
     },
     {
       "id": "wushan",
       "name": "吴山 · 城隍阁",
       "zone": "吴山",
-      "at": [
-        -38,
-        16
-      ],
+      "at": [-38.133, 13.067],
       "kind": "chenghuang",
       "priority": 7,
       "hint": "沿山道登高，湖光、屋脊和钱塘江在眼前铺开。留心阁顶轮廓和层层挑出的飞檐。",
       "visit": "登高望江",
       "note": "从吴山看出去，走过的街道像一张摊开的纸地图。",
       "room": "wushan",
-      "curb": [
-        -35.13,
-        18.02
-      ]
+      "curb": [-39.067, 16.533],
+      "angle": -0.18,
+      "scale": 0.82
     },
     {
       "id": "station",
       "name": "杭州站 · 城站",
       "zone": "城站",
-      "at": [
-        5,
-        10
-      ],
+      "at": [-5.133, -2.2],
       "kind": "station",
       "priority": 8,
       "hint": "钟声混着车轮声，候车大厅前有人告别，也有人接站。南京和上海留给之后的旅程。",
@@ -390,19 +297,15 @@
       "job": "帮旅客寄存行李",
       "pay": 168,
       "room": "station",
-      "curb": [
-        2.1,
-        13.9
-      ]
+      "curb": [-8.067, -4.467],
+      "angle": -1.76,
+      "scale": 0.8
     },
     {
       "id": "market",
       "name": "四季青",
       "zone": "四季青",
-      "at": [
-        22,
-        -5
-      ],
+      "at": [24, -8],
       "kind": "shop",
       "priority": 12,
       "hint": "清早档口就开了，布卷、纸箱和手推车挤满巷口。挑出几匹好料子，一天就有了开头。",
@@ -411,38 +314,47 @@
       "job": "给服装档口理货",
       "pay": 192,
       "room": "market",
-      "curb": [
-        19.1,
-        -2.1
-      ]
+      "curb": [23.867, -11.6],
+      "angle": 2.96,
+      "scale": 0.87
     },
     {
       "id": "fengshan",
       "name": "凤山水城门",
       "zone": "城南",
-      "at": [
-        -20,
-        27
-      ],
+      "at": [-30, 36.667],
       "kind": "gate",
       "priority": 11,
       "hint": "一座架在水上的城门。站在石券旁想象城河里的货船从桥洞穿过。",
       "visit": "寻访旧水路",
       "note": "船篷刚从门洞下露出来，水纹就追上了岸边。",
       "room": "fengshan",
-      "curb": [
-        -19,
-        29.84
-      ]
+      "curb": [-25.4, 39.667],
+      "angle": 0.17,
+      "scale": 0.82
+    },
+    {
+      "id": "mixc",
+      "node": "wanxiang",
+      "kind": "mixc",
+      "name": "杭州万象城",
+      "zone": "钱江新城",
+      "at": [59.1, -23.05],
+      "angle": -0.5,
+      "scale": 0.78,
+      "curb": [58.45, -19.55],
+      "priority": 0,
+      "featured": true,
+      "room": "mixc",
+      "hint": "沿富春路到江锦路口，浅绿色的波浪幕墙在街角展开。进万象城换上冰鞋，绕着冰场试滑一圈。",
+      "visit": "逛万象城",
+      "note": "从冰场出来，扶梯把你带回了明亮的中庭。"
     },
     {
       "id": "theatre",
       "name": "杭州大剧院",
       "zone": "钱江新城",
-      "at": [
-        33,
-        -6
-      ],
+      "at": [60.467, -8.733],
       "kind": "moon",
       "priority": 6,
       "room": "theatre",
@@ -451,48 +363,56 @@
       "note": "第一声琴音响起，满座的窃语都停了。",
       "job": "帮忙引导演出观众",
       "pay": 198,
-      "curb": [
-        32.03,
-        -2.18
-      ]
+      "curb": [56.867, -7.733],
+      "angle": -1.49,
+      "scale": 0.75
     },
     {
       "id": "sun",
       "name": "国际会议中心",
       "zone": "钱江新城",
-      "at": [
-        44,
-        -13
-      ],
+      "at": [53.8, 2.467],
       "kind": "sun",
       "priority": 13,
       "hint": "暖金色的球体映在江畔，与大剧院共同构成常说的日月同辉。",
       "visit": "在江边拍日月同辉",
       "note": "太阳快落山时，你拍到了金色的第二个太阳。",
-      "node": "o",
       "room": "sun",
-      "curb": [
-        45.15,
-        -8.6
-      ]
+      "curb": [52.067, 0.067],
+      "angle": -2.35,
+      "scale": 0.72
+    },
+    {
+      "id": "wujiang",
+      "node": "wuMetro",
+      "kind": "wujiang",
+      "street": true,
+      "name": "婺江路站 · A 口",
+      "zone": "望江",
+      "at": [16.98, 13.32],
+      "curb": [18.34, 16.23],
+      "angle": 0.7395,
+      "scale": 0.65,
+      "priority": 6,
+      "hint": "沿婺江路朝西北走，秋石高架横跨路口。右手边的花带后面就是地铁 A 口。",
+      "visit": "在站口等一位老朋友",
+      "note": "朋友从婺江路站 A 口出来，隔着花带朝你挥了挥手。"
     },
     {
       "id": "plot",
       "name": "新居地块",
       "zone": "城东",
-      "at": [
-        34,
-        -38
-      ],
+      "at": [41, -40.2],
       "kind": "plot",
       "priority": 5,
       "hint": "这是一块虚构的社区住宅用地。可以自己选房型、添小院，或买下现房再转手。采荷的住处始终保留。",
       "visit": "丈量院子",
       "note": "你用脚步量好了门前那棵树的位置。",
-      "curb": [
-        36.1,
-        -34.1
-      ]
+      "curb": [41.133, -36.6],
+      "angle": 0,
+      "scale": 1
     }
-  ]
+  ],
+  "streetNames": ["凤起路", "庆春路", "庆春东路", "平海路", "解放路", "解放东路", "采荷路", "清泰街", "西湖大道", "河坊街东段", "望江路", "凤山路", "延安路", "中山中路", "中河路", "建国路", "清江路", "环城东路", "秋涛路", "新塘路", "钱江路", "双菱路", "凯旋路", "南山路", "湖滨路", "吴山广场", "新业路", "钱江路", "富春路", "江锦路", "之江路", "婺江路", "市民街", "城星路", "望江新城", "望江东路", "北山街", "湖滨步道", "涌金门", "河坊街", "大井巷", "吴山游步道", "吴山南麓", "柳浪闻莺", "苏堤", "白堤", "城市阳台"],
+  "circuits": ["qingYan xiang qingZhong qingJian pingJian pingZhong cha in77", "qingShuang qingQiu caiQiu home caiShuang", "caiHuan caiShuang home caiQiu jieQiu market hanghai jieHuan", "fengYan zhongBei fengZhong qingZhong xiang qingYan", "xiYan zhongshan jieZhong taiZhong xiZhong", "taiJian taiHuan stationEast jiangCheng wangHuan wangJian heJian station", "qingHuan qingShuang caiShuang caiHuan", "qingQiu plot qingTang caiTang hai caiQiu", "caiQiu hai xinye jieWan jieQiu", "wanxiang jiangjin theatre xinye caiTang", "wujiang wuMetro qianWu qianWang wangQiu", "jieHuan hanghai market jieQiu qingJiang taiHuan"]
 }

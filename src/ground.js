@@ -1,12 +1,9 @@
 import * as T from 'three'
+import {lake,river,northBank,southBank,canals,islands,ponds,causeways,canalWidths,causewayWidths,nearWater} from './cities/waters.js'
 
-export const shore=z=>-38+2*Math.sin((z+27)/8)-Math.max(0,z+2)*.69
-export const bank=x=>32.5-.54*x
 export function rng(seed=15){return ()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)}
 
-const SIDE=192, HALF=SIDE/2, TAU=Math.PI*2
-const canal=[[-24,49],[-21,34],[-20,27],[-22,20],[-11,13],[-8,-58]]
-const islands=[[-68,-14,9,4],[-70,-10,5,5],[-62,-9,4,2],[-70,22,8,4],[-80,-33,6,3]]
+const SIDE=320, HALF=SIDE/2, TAU=Math.PI*2
 function surface(size){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=size
@@ -50,7 +47,7 @@ function relief(){
 }
 
 function paint(world){
-  const rand=rng(520),res=16,c=surface(SIDE*res)
+  const rand=rng(520),pixels=globalThis.innerWidth<760?3072:4096,res=pixels/SIDE,c=surface(pixels)
   c.scale(res,res);c.translate(HALF,HALF)
   function path(line,color,width=0,dash=[]){
     c.beginPath();for(const [x,z] of line)c.lineTo(x,z)
@@ -76,7 +73,7 @@ function paint(world){
       t.fillStyle='#ffffff1e';t.fillRect(a+.19,y+.145,w-.36,.54)
     }
     const pat=c.createPattern(t.canvas,'repeat')
-    pat.setTransform(new DOMMatrix().scale(1/res))
+    pat.setTransform(new DOMMatrix().scale(1/16))
     return pat
   }
   const slabs=paving(12,8,'#898881',['#c3c1b8','#bdbdb4','#c3bfb4','#bdb9ae','#c6c4ba'],true)
@@ -84,67 +81,96 @@ function paint(world){
   const plaza=paving(16,16,'#9f9d95',['#c0bdb3','#c7c4b9','#c1bdb1','#c7c4b8'])
   const granite=paving(6,6,'#817f79',['#b6b8af','#b8b6ae','#b4b6b3','#acafad'])
   const neutral='#848b84'
-  c.lineJoin='round'
-  c.fillStyle='#8eac73';c.fillRect(-HALF,-HALF,SIDE,SIDE)
-  for(let i=0;i<800;i++) pool(rand()*192-96,rand()*192-96,rand()*8+.8,rand()*6+.5,i%3?'#3c72353b':'#e4d88f69','#9daf6600')
-  for(let i=0;i<4300;i++)oval(rand()*192-96,rand()*192-96,rand()*.9+.034,rand()*.47+.062,i%2?'#4e703a14':'#fded9b10')
+  c.lineJoin=c.lineCap='round'
+  c.fillStyle='#93aa79';c.fillRect(-HALF,-HALF,SIDE,SIDE)
+  // A broad, warm urban wash connects adjacent parcels without imposing
+  // a second, artificial street grid on the actual road network.
+  const town=[[-67,-160],[160,-160],[160,160],[-62,160],[-50,50],[-30,32],[-25,22],
+    [-26,12],[-37,8],[-51,12],[-56,1],[-48,-12],[-45,-19],[-52,-37]]
+  path(town,'#b2b3a2')
+  for(const width of [12,8,6,4,2])path(town,'#93aa7977',width)
+  for(const [x,z,w,d] of [[-90,-40,40,18],[-124,0,30,57],[-70,38,28,18],[-46,26,18,22],[-52,59,33,22]]){
+    pool(x,z,w,d,'#3b654a','#52745400')
+  }
+  for(let i=0;i<1550;i++)pool(rand()*SIDE-HALF,rand()*SIDE-HALF,rand()*10+.8,rand()*7+.5,i%3?'#48663725':'#e7dd9a40','#9daf6600')
+  for(let i=0;i<5100;i++)oval(rand()*SIDE-HALF,rand()*SIDE-HALF,rand()*.9+.034,rand()*.47+.062,i%2?'#4e703a14':'#fded9b10')
+  const paths=world.edges.filter(e=>e.path),roads=world.edges.filter(e=>!e.path)
+  network(roads,[[10,'#b3b09f50'],[6.18,'#8c9b74b3']])
+  network(paths,[[4.3,'#8aa26d']])
 
   // Store the water mask in the colour texture's alpha. Opaque roads, islands
   // and stone quays written later automatically cut out the animated surface.
-  const cut=fn=>{c.save();c.globalCompositeOperation='destination-out';c.globalAlpha=.755;fn();c.restore()}
-  const contour=Array.from({length:193},(_,i)=>[shore(i-96),i-96])
-  const lake=[[-96,-96],...contour,[-96,96]]
-  path(contour,'#6e805d',5.2);path(contour,slabs,4.33);path(contour,'#8e8977',.83)
-  const jade=c.createLinearGradient(-90,-8,-36,9)
-  jade.addColorStop(0,'#245d62');jade.addColorStop(.58,'#277473');jade.addColorStop(1,'#418577')
+  const cut=(line,width=0,alpha=.736)=>{
+    c.save();c.globalCompositeOperation='destination-out';c.globalAlpha=alpha;path(line,'#fff',width);c.restore()
+  }
+  const loop=p=>[...p,p[0]]
+  const promenade=(line,layers)=>{for(const [width,col] of layers)path(line,col,width)}
+  const shore=loop(lake)
+  promenade(shore,[[5.5,'#749461'],[2.8,'#91ab72'],[.48,'#787f6a']])
+  // Stone promenade around Hubin, softer planted wetlands on the west bank.
+  promenade(lake.slice(14,46),[[3.14,slabs],[.72,'#998f79'],[.34,'#666d62']])
+  const jade=c.createLinearGradient(-108,-23,-48,10)
+  jade.addColorStop(0,'#275f5a');jade.addColorStop(.56,'#297575');jade.addColorStop(1,'#39877f')
   path(lake,jade)
   c.save();c.clip()
-  for(const [w,col] of [[14,'#70beb21a'],[8,'#66b59d28'],[4,'#91c78d39'],[1.18,'#18473564'],[.32,'#203431c4']])path(contour,col,w)
-  c.restore();cut(()=>path(lake,'#fff'))
-  const river=[[-96,bank(-96)],[96,bank(96)],[96,bank(96)+20],[-96,bank(-96)+20]]
-  path(river,'#808776',4.1);path(river,slabs,3.7);path(river,'#9c9a8b',.51)
-  const flow=c.createLinearGradient(0,bank(0),8.363,bank(0)+15.484)
-  flow.addColorStop(0,'#295654');flow.addColorStop(.09,'#559d91');flow.addColorStop(.37,'#377f81')
-  flow.addColorStop(.68,'#32767d');flow.addColorStop(.95,'#548c83');flow.addColorStop(1,'#31585a')
-  path(river,flow);cut(()=>path(river,'#fff'))
-  for(const [x,z,w,d] of islands){
-    // Source-over restores opaque land. The dark rim remains in the water.
-    pool(x,z,w+2.19,d+1.318,'#1d5247bc','#275f5100')
-    oval(x,z,w+.19,d+.17,'#546955');oval(x,z,w+.104,d+.109,'#b8b093')
-    oval(x,z,w,d,'#809d5b');pool(x,z,w,d,'#365836cb','#80ad4d00')
+  promenade(shore,[[10,'#74c5aa18'],[5,'#a6d69529'],[2.6,'#93be8a39'],[.81,'#224d426e'],[.25,'#1c332dbb']])
+  c.restore();cut(lake)
+  for(const p of islands){
+    path(loop(p),'#505f50',.39);path(loop(p),'#c7bd99',.213);path(p,'#789858')
   }
-  for(let x=-33;x<=60;x+=17)for(let z=-64;z<50;z+=16){
-    if(z+14>bank(x+14)||z>17&&x>17)continue
-    if(world.year===1986&&x>18&&z>=-16)continue
-    const old=z>=-16&&x<=0
-    c.fillStyle=old?'#afac9f':'#99ad7d'
-    c.fillRect(x+1,z+1,14.8,14.0)
-    c.fillStyle=old?slate:slabs
-    c.fillRect(x+1,z+7.52,14.85,1.01)
-    c.fillRect(x+8,z+1,1,14)
+  for(const p of ponds){path(p,'#477f6b');cut(p)}
+  causeways.forEach((line,i)=>{
+    const w=causewayWidths[i]
+    promenade(line,[[w+.13,'#585945'],[w,'#9ba86a'],[w*.61,slabs]])
+  })
+  for(const bank of [northBank,southBank]){
+    promenade(bank,[[9.81,'#829c6b'],[6.18,'#9cb57c'],[3.34,slabs],[1.02,'#958d7d'],[.46,'#5f706d']])
+  }
+  const flow=c.createLinearGradient(33,76,103,-39)
+  flow.addColorStop(0,'#4b7975');flow.addColorStop(.44,'#39777d');flow.addColorStop(1,'#396e76')
+  path(river,flow)
+  c.save();c.clip()
+  for(const bank of [northBank,southBank]){
+    promenade(bank,[[11,'#76b3a223'],[6,'#8bc8b132'],[2.5,'#97c4ac2f'],[.81,'#2c525776']])
+  }
+  c.restore();cut(river,0,.891)
+  canals.forEach((line,i)=>{
+    const w=canalWidths[i]
+    promenade(line,[[w+1.86,'#869e70'],[w+1.07,slate],[w+.24,'#646655'],[w,'#447e71']])
+    cut(line,w)
+  })
+  function footprint(x,z,angle=0,scale=1){
+    c.save();c.translate(x,z);c.rotate(-angle)
+    if(Array.isArray(scale))c.scale(scale[0],scale[2])
+    else c.scale(scale,scale)
   }
   for(const lot of world.lots||[]){
-    const {x,z}=lot
-    const w=3.17,d=2.58
+    footprint(lot.x,lot.z,lot.angle,lot.scale)
+    const w=4.108,d=3.077
     c.fillStyle=lot.kind==='lane'||lot.kind==='villa'?slate:plaza
-    c.fillRect(x-w,z-d,w*2,d*2+.529)
+    c.fillRect(-w,-d,w*2,d*2+.429)
+    pool(0,0,5.4,4.24,'#172926be','#1b302300')
+    c.restore()
   }
   for(const p of Object.values(world.places)){
-    if(['hubin','fengshan','plot'].includes(p.id))continue
-    const [x,z]=p.at,w=p.id==='in77'?6.58:4.69
-    c.fillStyle=['hefang','wushan','damanong','hutang'].includes(p.id)?slate:plaza
-    c.fillRect(x-w,z-3.547,2*w,7.21)
-    for(const s of [-1,1]){
-      path([[x+s*(w-.279),z+3.406],[x+s*(w-.279),z-3.235]],neutral,.095)
-      path([[x+s*(w-.46),z+3.406],[x+s*(w-.46),z-3.235]],neutral,.046)
+    if(p.street){
+      footprint(...world.nodes[p.id],p.angle,p.scale)
+      c.fillStyle=slabs;c.fillRect(-9.6,2.8,17.6,9.3)
+      c.restore();continue
     }
-    path([[x-w+.278,z+3.405],[x+w-.278,z+3.405]],neutral,.093)
+    if(['hubin','fengshan','plot'].includes(p.id))continue
+    footprint(...p.at,p.angle,p.scale)
+    const w=p.id==='in77'?6.58:4.69
+    c.fillStyle=['hefang','wushan','damanong','hutang'].includes(p.id)?slate:plaza
+    c.fillRect(-w,-3.547,2*w,7.21)
+    for(const s of [-1,1]){
+      path([[s*(w-.279),3.406],[s*(w-.279),-3.235]],neutral,.095)
+      path([[s*(w-.46),3.406],[s*(w-.46),-3.235]],neutral,.046)
+    }
+    path([[-w+.278,3.405],[w-.278,3.405]],neutral,.093)
+    pool(0,0,w*1.31,4.95,'#182a28df','#1d2b2700')
+    c.restore()
   }
-  for(const [w,col] of [[3.148,'#7b8375'],[2.989,slate],[2.236,'#625e55'],[2.015,'#374c45'],[1.849,'#447e6a']])path(canal,col,w)
-  cut(()=>path(canal,'#fff',1.821))
-
-  c.lineCap='round'
-  const paths=world.edges.filter(e=>e.path),roads=world.edges.filter(e=>!e.path)
   function network(edges,styles){
     c.beginPath()
     for(const {u,v} of edges){c.moveTo(...u);c.lineTo(...v)}
@@ -152,7 +178,7 @@ function paint(world){
     for(const [w,style] of styles){c.lineWidth=w;c.strokeStyle=style;c.stroke()}
   }
   network(paths,[[2.1,'#7c7767'],[1.94,slabs],[1.64,slate]])
-  network(roads,[[4.392,'#808572'],[4.268,granite],[3.212,'#6c6f69'],[3.091,'#c8c7bb'],[2.919,'#585e5c'],[2.76,'#6f7578']])
+  network(roads,[[4.392,'#777d71'],[4.268,granite],[3.212,'#6c6f69'],[3.091,'#dad7c9'],[2.919,'#515959'],[2.76,'#606867']])
   const joins={}
   for(const e of roads)for(const p of [e.a,e.b])joins[p]=(joins[p]||0)+1
   c.lineCap='butt'
@@ -205,11 +231,6 @@ function paint(world){
     }
     c.restore()
   }
-  for(const {x,z} of world.lots||[])pool(x,z,4.621,3.826,'#172926be','#1b302300')
-  for(const p of Object.values(world.places)){
-    if(['hubin','fengshan','plot'].includes(p.id))continue
-    pool(...p.at,p.id==='in77'?8.673:6.16,4.95,'#182a28df','#1d2b2700')
-  }
   const tex=new T.CanvasTexture(c.canvas)
   tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
   return tex
@@ -229,7 +250,7 @@ export function ground(world){
 // proxies of the instanced trees and architecture to a small reusable atlas.
 // No recursive scene render, extra geometry or per-frame pixel readback.
 function reflectedBanks(plane,clock){
-  const c=surface(768),tex=new T.CanvasTexture(c.canvas)
+  const n=1024,c=surface(n),tex=new T.CanvasTexture(c.canvas)
   tex.generateMipmaps=false
   tex.minFilter=T.LinearFilter
   tex.colorSpace=T.SRGBColorSpace
@@ -253,14 +274,14 @@ function reflectedBanks(plane,clock){
           const b=bounds.clone().applyMatrix4(matrix),x=(b.min.x+b.max.x)*.5,z=(b.min.z+b.max.z)*.5
           const w=(b.max.x-b.min.x)*.5,d=(b.max.z-b.min.z)*.5,h=b.max.y
           if(h<.85)continue
-          if(x-shore(z)>h*3+w+3&&Math.abs(z-bank(x)-10)>h*3+d+14&&Math.abs(x+13)>13)continue
+          if(!nearWater(x,z,h*2.6+Math.max(w,d)+2))continue
           forms.push({x,z,h,w,d,k:m.name})
         }
       }
       forms.sort((a,b)=>b.h-a.h)
     }
-    c.setTransform(4,0,0,4,384,384)
-    c.clearRect(-96,-96,SIDE,SIDE)
+    c.setTransform(n/SIDE,0,0,n/SIDE,n/2,n/2)
+    c.clearRect(-HALF,-HALF,SIDE,SIDE)
     for(const {x,z,h,w,d,k} of forms){
       const q=h/(Math.max(e[13],.1)+h)
       const a=camera.isOrthographicCamera?dx*h:(e[12]-x)*q,b=camera.isOrthographicCamera?dz*h:(e[14]-z)*q
@@ -296,16 +317,16 @@ const ripple = /* glsl */`
   uniform vec4 hzBoats[7];
 
   vec3 hzSurface(vec2 uv,vec3 lit,float mask) {
-    vec2 p=(uv-0.5)*vec2(192.,-192.);
+    vec2 p=(uv-0.5)*vec2(${SIDE}.,-${SIDE}.);
     vec4 grain=texture2D(hzGrain,p*.213);
     vec4 broad=texture2D(hzGrain,p*.046);
-    vec3 land=lit*(1.+(grain.b-.5)*.49+(grain.a-.5)*.172+(broad.a-.5)*.156);
+    vec3 land=lit*(1.+(grain.b-.5)*.31+(grain.a-.5)*.134+(broad.a-.5)*.132);
     if(mask<.12)return land;
 
     float t=hzSeconds;
-    bool river=(p.y+.54*p.x>32.45);
-    float flow=river?1.42:1.;
-    vec2 drift=t*(river?vec2(-.026,.013):vec2(.009,-.018));
+    float river=smoothstep(.783,.869,mask);
+    float flow=1.+river*.42;
+    vec2 drift=t*mix(vec2(.009,-.018),vec2(-.022,.021),river);
     vec2 a=texture2D(hzGrain,p*vec2(.042,.089)+drift).rg-.5;
     vec2 b=texture2D(hzGrain,mat2(.098,.082,-.041,.246)*p+vec2(.009,-.038)*t-a*.008).rg-.5;
     vec2 c=texture2D(hzGrain,p*vec2(.213,.42)-drift*1.72+b*.019).rg-.5;
@@ -316,7 +337,7 @@ const ripple = /* glsl */`
     float grazing=1.-max(dot(eye,norm),0.);
     float fresnel=.046+.88*grazing*grazing*grazing;
     vec2 offset=(slope*vec2(.94,-.53)+a*.625)*(.81+grazing);
-    vec4 shoreLight=texture2D(hzReflection,uv+offset/192.);
+    vec4 shoreLight=texture2D(hzReflection,uv+offset/${SIDE}.);
     float covered=shoreLight.a*.887;
     float lightness=clamp(1.-bounce.y*.82+(broad.a-.5)*.24,0.,1.);
     vec3 sky=mix(vec3(.232,.518,.687),vec3(.796,.876,.862),lightness);
@@ -363,7 +384,7 @@ function lakeLight(plane){
     shader.fragmentShader=ripple+shader.fragmentShader.replace('#include <opaque_fragment>',
       'outgoingLight = hzSurface(vMapUv,outgoingLight,1.-sampledDiffuseColor.a);\n#include <opaque_fragment>')
   }
-  material.customProgramCacheKey=()=> 'hangzhou-ground-1'
+  material.customProgramCacheKey=()=> 'hangzhou-ground-2'
   material.addEventListener('dispose',()=>{grain.dispose();reflection.dispose()})
   plane.userData.tick=(seconds,dark=0,coords=[])=>{
     clock.value=seconds;dim.value=dark

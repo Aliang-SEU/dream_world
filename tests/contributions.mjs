@@ -36,8 +36,8 @@ test('accepts 1–24 distinct stories and rejects the entire pack on one error',
   rejected([sample]);
 });
 
-test('the contemporary Hangzhou setting accepts only [2026] at all 13 locations', () => {
-  assert.equal(places.size, 13);
+test('the contemporary Hangzhou setting accepts only [2026] at all 15 locations', () => {
+  assert.equal(places.size, 15);
   for (const place of places) {
     assert.equal(parse(story({ place, years: [2026] })).place, place);
     for (const years of [[], [2026, 2026], [2025], [2026, 2027], ['2026'], 2026, null]) {

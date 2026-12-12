@@ -1,11 +1,12 @@
 import * as T from 'three'
 
-// Source rectangles are measured in the unaltered 960px Commons photos.
+// Source rectangles are measured in the unaltered Commons photos.
 // An unmatched triangle keeps the original procedural material. Assign one
 // continuous mapping per *face* rather than bleeding across adjacent trim.
 const clamp=x=>Math.max(0,Math.min(1,x))
 const tile=x=>1-Math.abs(x-2*Math.floor(x*.5)-1)
-const widths={gate:720,station:640,moon:657,sun:640,hutang:643}
+const heights={gate:720,station:640,moon:657,sun:640,hutang:643,mixc:960}
+const width=kind=>kind==='mixc'?1280:960
 const jobs=new WeakMap()
 const near=(x,value,d=.002)=>Math.abs(x-value)<d
 
@@ -13,6 +14,27 @@ const near=(x,value,d=.002)=>Math.abs(x-value)<d
 // Photo coordinates use a top-left origin. Three.js texture UVs are flipped
 // exactly once in assignUV, keeping the JPEG itself unchanged.
 function patch(kind,x,y,z,nx,ny,nz) {
+  if(kind==='mixc'){
+    // Project reflections on the individual tower windows, leaving each
+    // ledge, corner and service floor distinct from the glass behind it.
+    if(nz>.999&&y>2.32&&[-1.043,-.853,-1.065,-.875,-.9075].some(d=>near(z,d,.002))){
+      return [.62,(u,v)=>[481+60*tile((u+2.32)/1.49),499-127*tile((v-2.32)/3.136)]]
+    }
+    // Stone beside the glazed corner on the east wing.
+    if(nz>.9&&x>2.53&&x<4.54&&y>.75&&y<2.398&&near(z,2.043-(x-2.531)*.732/2.009,.003))
+      return [.65,(u,v)=>[838+130*clamp((u-2.531)/2.009),643+19*clamp((u-2.531)/2.009)-82*clamp((v-.018)/2.38)]]
+    if(nz>.999&&near(z,2.067,.0001)&&x>-.965&&x<.205&&y>.69&&y<2.566)
+      return [.98,(u,v)=>{
+        const t=clamp((u+.965)/1.17),s=clamp((2.566-v)/1.876)
+        return [477+70*t-(13-7*t)*s,554+221*s]
+      }]
+    if(nz>.999&&near(z,1.994,.0001)&&x>-2.87&&x<-1.206&&y>.064&&y<.744)
+      return [.96,(u,v)=>{
+        const t=clamp((u+2.87)/1.664),s=clamp((.744-v)/.68)
+        return [328+130*t-s*(1+4*t),754-5*t+(83+6*t)*s]
+      }]
+    return
+  }
   if(kind==='gate'){
     const front=Math.abs(nz)>.999
     if(front && near(Math.abs(z),2.367,.003)&&Math.abs(x)<.119&&y>1.22&&y<2.27)
@@ -98,7 +120,7 @@ function assignUV(geom,kind){
     const [strength,project]=hit
     for(let j=i;j<i+3;j++){
       const [u,v]=project(pos.getX(j),pos.getY(j),pos.getZ(j))
-      uv[2*j]=clamp(u/960);uv[2*j+1]=1-clamp(v/widths[kind])
+      uv[2*j]=clamp(u/width(kind));uv[2*j+1]=1-clamp(v/heights[kind])
       weight[j]=Math.round(strength*255)
     }
     active++
@@ -135,9 +157,9 @@ function photoMaterial(shared,map){
 
 // Decoding may finish after a save is loaded or a new district is installed.
 // Dispose events and a per-mesh token keep stale work from reviving old maps.
-export async function dress(mesh,photoURL){
+export async function dress(mesh,photoURL,makePanels){
   const kind=mesh?.name,geom=mesh?.geometry,shared=mesh?.material
-  if(!photoURL||typeof photoURL!=='string'||!Object.hasOwn(widths,kind)
+  if(!photoURL||typeof photoURL!=='string'||!Object.hasOwn(heights,kind)
     ||!geom?.attributes?.position||!geom.attributes.normal||geom.index||!shared||shared.map)return false
   const token={}
   jobs.set(mesh,token)
@@ -145,23 +167,25 @@ export async function dress(mesh,photoURL){
   mesh.addEventListener('dispose',cancel)
   geom.addEventListener('dispose',cancel)
   shared.addEventListener('dispose',cancel)
-  let map
+  let map,panels
   try{
     const photo=new Image()
     photo.decoding='async'
     photo.src=photoURL
     await photo.decode()
     if(jobs.get(mesh)!==token||mesh.geometry!==geom||mesh.material!==shared
-      ||photo.naturalWidth!==960||photo.naturalHeight!==widths[kind])return false
-    if(!assignUV(geom,kind))return false
+      ||photo.naturalWidth!==width(kind)||photo.naturalHeight!==heights[kind])return false
+    panels=makePanels?.()
+    if(!assignUV(panels||geom,kind)){panels?.dispose();return false}
     map=new T.Texture(photo)
     map.colorSpace=T.SRGBColorSpace
     map.anisotropy=4
     map.needsUpdate=true
     mesh.material=photoMaterial(shared,map)
+    if(panels){mesh.geometry=panels;geom.dispose()}
     return true
   }catch{
-    map?.dispose()
+    panels?.dispose();map?.dispose()
     return false
   }finally{
     cancel()

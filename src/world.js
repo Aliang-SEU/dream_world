@@ -20,22 +20,41 @@ export function makeDistrict(data,year,patches=[]){
   }
   for(const id of Object.keys(nodes)) links[id]=[]
   for(const [streets,path] of [[data.roads,false],[data.paths,true]]){
-    for(const line of streets)for(let i=1;i<line.length;i++){
+    for(const [index,line] of streets.entries())for(let i=1;i<line.length;i++){
       const a=line[i-1],b=line[i],u=nodes[a],v=nodes[b],len=dist(u,v)
       links[a].push([b,len,path]);links[b].push([a,len,path])
-      edges.push({a,b,u,v,len,path})
+      const name=data.streetNames?.[index+(path?data.roads.length:0)]||''
+      edges.push({a,b,u,v,len,path,name})
     }
   }
-  function project(pos,bus=false){
-    let found
-    for(const e of edges){
-      if(bus&&e.path)continue
-      const {u,v,len}=e
-      const t=clamp(((pos[0]-u[0])*(v[0]-u[0])+(pos[1]-u[1])*(v[1]-u[1]))/len**2,0,1)
-      const point=mix(u,v,t),d=dist(pos,point)
-      if(!found||d<found.d)found={...e,point,d}
+  // Street queries run on each steering step. Check nearby edges first,
+  // falling back to the full district for points far from the network.
+  const cells=new Map(),cell=x=>Math.floor(x/8)
+  for(const edge of edges){
+    const {u,v}=edge
+    for(let x=cell(Math.min(u[0],v[0])-4);x<=cell(Math.max(u[0],v[0])+4);x++)
+    for(let z=cell(Math.min(u[1],v[1])-4);z<=cell(Math.max(u[1],v[1])+4);z++){
+      const id=x*65536+z
+      if(!cells.has(id))cells.set(id,[])
+      cells.get(id).push(edge)
     }
-    return found
+  }
+  function nearest(pos,bus,subset){
+    const [x,z]=pos
+    let best=Infinity,edge,px,pz
+    for(const e of subset){
+      if(bus&&e.path)continue
+      const {u,v,len}=e,dx=v[0]-u[0],dz=v[1]-u[1]
+      const t=clamp(((x-u[0])*dx+(z-u[1])*dz)/(len*len),0,1)
+      const tx=u[0]+t*dx,tz=u[1]+t*dz,d=(x-tx)**2+(z-tz)**2
+      if(d<best){best=d;edge=e;px=tx;pz=tz}
+    }
+    return edge&&{...edge,point:[px,pz],d:Math.sqrt(best)}
+  }
+  function project(pos,bus=false){
+    const subset=cells.get(cell(pos[0])*65536+cell(pos[1]))
+    const local=subset&&nearest(pos,bus,subset)
+    return local&&local.d<4?local:nearest(pos,bus,edges)
   }
   function route(start,dest,bus=false){
     const s=project(start,bus),t=project(dest,bus)
@@ -72,6 +91,6 @@ export function makeDistrict(data,year,patches=[]){
     if(dist(p.curb,p.point)>=3.5||project(p.curb).d>=2.5)throw Error('入口不在临街范围内 '+p.id)
   }
   const stops=data.bus.filter(id=>places[id])
-  return {id:data.id,lots:data.lots||[],year,places,nodes,links,edges,project,route,stops}
+  return {id:data.id,version:data.version||1,circuits:data.circuits,lots:data.lots||[],year,places,nodes,links,edges,project,route,stops}
 }
 export const lengthOf=path=>path.slice(1).reduce((n,p,i)=>n+dist(p,path[i]),0)
