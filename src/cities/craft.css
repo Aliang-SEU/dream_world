@@ -1,7 +1,7 @@
 dialog.craft{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;margin:0;background:radial-gradient(ellipse at 49% 45%,#30534e 0,#122f2e 64%,#0c2223);color:#f5efe1;overflow:auto;overscroll-behavior:contain;--brass:#e5be82;--trim:1px solid #e6cc982e}
 .craft::backdrop{background:#0c2223}
 .craft-frame{max-width:960px;height:100%;min-height:460px;margin:auto;padding:max(14px,env(safe-area-inset-top)) clamp(14px,4vw,45px) max(14px,env(safe-area-inset-bottom));display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:clamp(8px,2vh,22px)}
-.craft header,.craft footer,.craft-tools,.craft-stage,.craft-colors,.craft-stamp,.craft-slip,.craft-score,.craft-keys{display:flex;align-items:center;justify-content:center}
+.craft header,.craft footer,.craft-tools,.craft-stage,.craft-colors,.craft-stamp,.craft-slip{display:flex;align-items:center;justify-content:center}
 .craft header,.craft footer{justify-content:space-between;gap:12px}
 .craft header small{color:var(--brass);letter-spacing:2px}
 .craft h2{font:500 clamp(24px,4vw,34px)/1.4 var(--serif);letter-spacing:3px}
@@ -33,18 +33,6 @@ dialog.craft{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-he
 .craft-slip{background:#efe0bc;color:#7c6751;font-family:var(--serif);padding:10px clamp(12px,3vw,25px);gap:clamp(12px,4vw,35px);box-shadow:0 4px 8px #0003}
 .craft-slip .current{font-weight:650;color:#7f2c17;border-bottom:2px solid}
 .craft-slip .found{text-decoration:line-through;color:#427764}
-.craft-piano{width:min(100%,760px);height:min(100%,430px);display:flex;flex-direction:column;justify-content:center;gap:clamp(18px,5vh,50px)}
-.craft-score{gap:clamp(5px,2vw,22px);font:italic clamp(24px,4vw,42px) Georgia;letter-spacing:1px}
-.craft-score span{width:1.45em;text-align:center;border-bottom:2px solid #ffffff38;color:#dcdacb;padding:4px}
-.craft-score span.played{color:#87b6a5;border-color:currentColor}
-.craft-score span.current{color:#f3cd88;border-color:currentColor}
-.craft-keys{position:relative;height:65%;background:#231f1e;box-shadow:0 -8px 0 #412526,0 -14px 0 #1a1917,0 8px 0 #1a1917,0 12px 26px #0006;gap:2px}
-.craft .craft-keys button{width:0;flex:1;flex-direction:column;justify-content:flex-end;gap:2px;padding-bottom:15px;height:100%;color:#534933;background:linear-gradient(#bdb3a2,#ece5d7 14%,#f8f5ee 70%,#efe5d3);box-shadow:inset 0 -6px 1px #bcae96,inset -2px 0 3px #ae9f88;border-radius:0 0 5px 5px}
-.craft-keys button span{font:14px Georgia}
-.craft-keys button b{font:22px Georgia}
-.craft .craft-keys button.current{background:linear-gradient(#b79a72,#ffdf95 60%,#f1b965)}
-.craft .craft-keys button.playing{background:#9fc2b4;transform:translateY(3px)}
-.craft-keys i{position:absolute;pointer-events:none;top:0;transform:translateX(-50%);width:7%;height:56%;border-radius:0 0 4px 4px;background:linear-gradient(90deg,#090908,#363331 10%,#141413 22%,#242322 87%,#060606 96%);box-shadow:inset 0 -9px 1px #111,1px 4px 5px #0007}
 @media(max-width:500px){
  .craft footer{font-size:13px}
  .craft[data-kind=in77] .craft-task strong{display:block}

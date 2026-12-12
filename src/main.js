@@ -75,7 +75,7 @@ function welcome(){
   document.body.className='';hud.className='front';float.innerHTML='';pins.hidden=true
   const old=store.read('auto')
   hud.innerHTML='<div class="coverphoto"></div><div class="wordmark">'+emblem+'<span>DREAM WORLD</span></div>'+
-    '<div class="top">'+pill('guide','map','上城图鉴')+pill('saves','save','本地存档')+round('help','help','游玩指南')+'</div>'+
+    '<div class="top">'+pill('piano','piano','大剧院钢琴')+pill('guide','map','上城图鉴')+pill('saves','save','本地存档')+round('help','help','游玩指南')+'</div>'+
     '<section class="opening"><div class="chapter">第一城<span></span>杭州 · 上城</div><h1>人间漫游<i>杭<br>州</i></h1>'+
     '<div class="openmenu">'+(old?btn('load:auto',null,'继续生活'+I('next'),'mainChoice'):'')+btn('create',null,(old?'开启新人生':'开始新生活')+I('next'),old?'secondChoice':'mainChoice')+
     btn('album',null,'实景漫游'+I('photo'),'secondChoice')+'</div></section>'+
@@ -221,8 +221,9 @@ function approach(index){
 async function atSpot(index){
   const task=outing(s,venue,index)
   if(reason(s,task))return toast(reason(s,task))
-  const complete=()=>{
+  const complete=title=>{
     editing=false
+    if(room==='theatre'&&title)task.note='在杭州大剧院演奏了《'+title+'》，台下有人轻轻鼓掌。'
     if(task.sail){leave();execute(task);return}
     act(s,task)
     if(!task.round)checkAudio(task.label)
@@ -456,6 +457,7 @@ async function command(code){
     if(!front){stopTrip();leave()}
     return describe(v)
   }
+  if(id==='piano'&&front&&!editing)return soloPiano(false)
   if(id==='album')return openPhoto(0)
   if(id==='photo')return openPhoto(album.findIndex(a=>a.kind===v))
   if(id==='pClose')return closePhoto()
@@ -717,4 +719,31 @@ async function boot(){
   frame(performance.now());$('#loading').hidden=true
   window.dreamStats=()=>view.stats()
 }
-boot().catch(e=>{console.error(e);$('#loading').innerHTML='<div>街景加载失败</div><p>请使用支持 WebGL 2 的浏览器打开离线版，或通过静态网站访问。</p><small>'+E(e.message)+'</small>'})
+async function soloPiano(direct){
+  editing=true
+  try{
+    const {openPiano}=await import('./cities/piano.js')
+    openPiano({onExit:()=>{
+      editing=false
+      if(direct){
+        location.hash=''
+        $('#loading').hidden=false
+        startGame()
+      }
+    }})
+    $('#loading').hidden=true
+  }catch(e){
+    editing=false
+    if(direct)throw e
+    toast('钢琴加载失败，请检查网络后重试')
+  }
+}
+function startGame(){
+  const direct=location.hash==='#piano'
+  return (direct?soloPiano(true):boot()).catch(e=>{
+    console.error(e)
+    const hint=direct?'钢琴加载失败，请刷新后再试':'请使用支持 WebGL 2 的浏览器打开离线版，或通过静态网站访问。'
+    $('#loading').innerHTML='<div>人间漫游</div><p>'+hint+'</p><small>'+E(e.message)+'</small>'
+  })
+}
+startGame()

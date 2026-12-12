@@ -17,7 +17,11 @@ const play={
  damanong:async click=>{for(const n of [200,200,100])await click('[data-grams="'+n+'"]');await click('[data-check]')},
  station:async click=>{await click('[data-next]');await click('[data-next]');await click('[data-check]')},
  hutang:async click=>{for(const i of [0,7,12,3])await click('[data-craft="drawer:'+i+'"]')},
- theatre:async click=>{for(const n of '1356532')await click('[data-craft="key:'+n+'"]')},
+ theatre:async (click,page)=>{
+   for(const n of '1356532')await page.keyboard.press(n)
+   await page.locator('dialog.piano[data-state="won"]').waitFor()
+   await click('[data-piano="exit"]')
+ },
  fengshan:async click=>{for(const n of [0,2,1])await click('[data-stone="'+n+'"]')},
  wushan:async (click,page)=>{await page.locator('[data-focus]').evaluate(el=>{el.value=64;el.dispatchEvent(new Event('input',{bubbles:true}))});await click('[data-shoot]')},
  sun:async click=>{await click('[data-shoot][data-ready="1"]')},
@@ -63,6 +67,11 @@ try{
    await page.locator('dialog[open]').waitFor({state:'detached'})
    const s=await save()
    assert.equal(s.rounds?.[world.places[id].room],1)
+   if(id==='theatre'){
+     assert.equal(s.minute,profile.minute+25)
+     assert.equal(s.energy,profile.energy-3)
+     assert.match(s.journal[0],/在杭州大剧院演奏了《钱塘夜曲》/)
+   }
    if(id==='hefang'&&s.rounds.market)assert.equal(s.bag.silk,0)
    if(id==='in77'&&s.rounds.hefang)assert.equal(s.bag.umbrella,0)
    Object.assign(profile,s)
@@ -71,9 +80,14 @@ try{
    await cmd('interact')
    await cmd('spot:1')
    await page.locator('dialog[open]').waitFor()
+   if(id==='theatre'){
+     await click('[data-piano="demo"]')
+     await page.locator('dialog.piano[data-state="playing"]').waitFor()
+   }
    await page.keyboard.press('Escape')
    await page.locator('dialog[open]').waitFor({state:'detached'})
    assert.equal((await save()).rounds[world.places[id].room],1)
+   if(id==='theatre')assert.deepEqual((await save()).journal,s.journal)
    await cmd('leave')
    console.log('PASS',id,s.money,s.minute)
  }

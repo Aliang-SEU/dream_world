@@ -1,8 +1,7 @@
 const place = {
   in77:['湖滨银泰 in77','橱窗换季'],
   hefang:['河坊街 · 伞铺','一伞春色'],
-  hutang:['胡庆余堂','百子柜寻字'],
-  theatre:['杭州大剧院','钱塘夜曲']
+  hutang:['胡庆余堂','百子柜寻字']
 }
 const row=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
 const pick=(list,r)=>list[r%list.length]
@@ -28,7 +27,7 @@ export function playCraft(kind,round,done,cancel){
   const hint=text=>get('footer span').textContent=text
   const score=(n,max)=>get('footer b').textContent=n+' / '+max
   const timers=new Set()
-  let disposed=false,won=false,audio
+  let disposed=false,won=false
   const later=(fn,ms)=>{
     const id=setTimeout(()=>{timers.delete(id);if(!disposed)fn()},ms)
     timers.add(id)
@@ -37,7 +36,6 @@ export function playCraft(kind,round,done,cancel){
     if(disposed)return
     disposed=true
     timers.forEach(clearTimeout)
-    audio?.close().catch(()=>{})
     dialog.close()
     dialog.remove()
     callback?.()
@@ -53,7 +51,7 @@ export function playCraft(kind,round,done,cancel){
     later(()=>close(done),1050)
   }
   const exit=()=>close(won?done:cancel)
-  let act,key
+  let act
   function activate(target){
     const id=target?.dataset.craft
     if(id==='exit')exit()
@@ -67,7 +65,7 @@ export function playCraft(kind,round,done,cancel){
     if(won||e.metaKey||e.ctrlKey||e.altKey)return
     if(e.target.matches('svg [data-craft]')&&['Enter',' '].includes(e.key)){
       e.preventDefault();activate(e.target)
-    }else if(key&&key(e.key.toLowerCase(),e.repeat))e.preventDefault()
+    }
   })
   function palette(){
     tools.innerHTML='<div class="craft-colors">'+colors.map(([name,hex],i)=>
@@ -234,66 +232,6 @@ export function playCraft(kind,round,done,cancel){
     next()
   }
 
-  if(kind==='theatre'){
-    const melody=pick(['1356532','2358213','5532165','3568523','8653212','1235651'],round)
-    const notes=['Do','Re','Mi','Fa','Sol','La','Si','Do']
-    const freq=[261.63,293.66,329.63,349.23,392,440,493.88,523.25]
-    let index=0,demo=false
-    stage.innerHTML=`<div class="craft-piano">
-      <div class="craft-score">${[...melody].map(n=>'<span>'+n+'</span>').join('')}</div>
-      <div class="craft-keys">${notes.map((name,i)=>button('key:'+(i+1),'<b>'+(i+1)+'</b><span>'+name+'</span>')).join('')}
-      ${[1,2,4,5,6].map(i=>'<i style="left:'+12.5*i+'%"></i>').join('')}</div>
-    </div>`
-    tools.innerHTML=button('demo','▷　听一遍')+button('reset','从头弹起')
-    task('依次弹出亮起的音符。')
-    hint('点琴键或按数字键 1 到 8，自由掌握节奏。')
-    function tone(n){
-      const k=get('[data-craft="key:'+n+'"]')
-      k.classList.add('playing')
-      later(()=>k.classList.remove('playing'),175)
-      try{
-        audio??=new AudioContext()
-        if(audio.state==='suspended')audio.resume().catch(()=>{})
-        const t=audio.currentTime
-        ;[1,2,3.005].forEach((partial,i)=>{
-          const osc=audio.createOscillator(),g=audio.createGain()
-          osc.frequency.value=freq[n-1]*partial
-          g.gain.setValueAtTime(0,t)
-          g.gain.linearRampToValueAtTime([.15,.045,.016][i],t+.008)
-          g.gain.exponentialRampToValueAtTime(.0001,t+.94/(i+1))
-          osc.connect(g);g.connect(audio.destination);osc.start(t);osc.stop(t+1)
-        })
-      }catch{hint('当前设备未开启声音，可以跟随亮键弹奏。')}
-    }
-    function refresh(){
-      score(index,melody.length)
-      ;[...get('.craft-score').children].forEach((el,i)=>el.className=i<index?'played':i===index?'current':'')
-      dialog.querySelectorAll('.craft-keys button').forEach((el,i)=>el.classList.toggle('current',!demo&&i+1===Number(melody[index])))
-      get('[data-craft=demo]').disabled=demo
-      get('[data-craft=reset]').disabled=demo
-    }
-    act=(op,id)=>{
-      if(demo)return
-      if(op==='demo'){
-        demo=true;refresh();hint('示范演奏中，请听旋律。')
-        tone(+melody[0])
-        ;[...melody].forEach((n,i)=>{if(i)later(()=>tone(+n),400*i)})
-        later(()=>{demo=false;refresh();hint('轮到你了。')},melody.length*400)
-      }else if(op==='reset'){index=0;refresh();hint('从头开始。')}
-      else if(op==='key'){
-        tone(+id)
-        if(id!==melody[index])return hint('再试一次，下一音是 '+melody[index]+'。')
-        index++;refresh()
-        if(index===melody.length)finish('最后一个音，落在钱塘江面。')
-        else hint('接下来弹 '+melody[index]+'。')
-      }
-    }
-    key=(k,repeat)=>{
-      if(/^[1-8]$/.test(k)){if(!repeat)act('key',k);return true}
-      return false
-    }
-    refresh()
-  }
   document.body.append(dialog)
   dialog.showModal()
   return ()=>close()

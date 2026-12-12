@@ -52,6 +52,10 @@ export function settleVisit(s,a){
   if(a.use)s.bag={...s.bag,[a.use]:s.bag[a.use]-1}
 }
 export async function play(kind,round,done,cancel){
+  if(kind==='theatre'){
+    const {openPiano}=await import('./piano.js')
+    return openPiano({inGame:true,onExit:title=>title?done(title):cancel()})
+  }
   if(['damanong','market','station'].includes(kind))return (await import('./trade.js')).playTrade(kind,round,done,cancel)
   if(['hubin','wushan','fengshan','sun'].includes(kind))return (await import('./outings.js')).playOuting(kind,round,done,cancel)
   return (await import('./craft.js')).playCraft(kind,round,done,cancel)

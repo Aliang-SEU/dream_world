@@ -1,0 +1,58 @@
+dialog.piano-library{
+  --pl-gold:#e9c48a;--pl-faint:#b5c7c3;--pl-line:1px solid #e9c48a36;
+  width:min(680px,94vw);max-width:none;height:auto;max-height:92vh;max-height:92dvh;
+  margin:auto;overflow:auto;overscroll-behavior:contain;scrollbar-color:#566867 transparent;
+  border:var(--pl-line);border-radius:14px;padding:0 clamp(16px,4vw,32px) 25px;
+  background:#0f2225;color:#f8f2e5;box-shadow:0 22px 85px #0008;
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+}
+.piano-library::backdrop{background:#041112b8;backdrop-filter:blur(8px)}
+.piano-library header,.piano-library .pl-group,.piano-library .pl-actions,.piano-library .pl-row,.piano-library .pl-pad{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.piano-library header{position:sticky;top:0;z-index:1;background:#0f2225;border-bottom:var(--pl-line);padding:22px 0 15px}
+.piano-library small{display:block;color:var(--pl-faint);font-size:12px;font-weight:400;line-height:1.55}
+.piano-library header small{color:var(--pl-gold);letter-spacing:.12em}
+.piano-library h2{font:600 30px/1.38 var(--serif);letter-spacing:.09em;margin-top:4px}
+.piano-library button{font-size:14px;font-weight:500;padding:8px 14px;min-height:40px;border:var(--pl-line);border-radius:10px}
+.piano-library button:enabled:hover{background:#ffffff0e;box-shadow:none;filter:none}
+.piano-library button.pl-close{font:300 26px/1 system-ui;border-radius:50%;width:42px;height:42px}
+.piano-library button.pl-gold,.piano-library button.pl-gold:hover{background:var(--pl-gold);color:#152c2e;font-weight:600}
+.piano-library .pl-group{margin:16px 0 12px;letter-spacing:.05em}
+.piano-library .pl-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.piano-library .pl-custom{grid-template-columns:minmax(0,1fr)}
+.piano-library .pl-row{min-width:0}
+.piano-library [data-song]{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;padding:13px 12px;text-align:left;border-radius:14px;background:#ffffff06;min-height:79px}
+.piano-library [data-song][aria-pressed=true]{border-color:var(--pl-gold);background:#e9c48a14}
+.piano-library [data-song] b{display:block;font:600 18px/1.55 var(--serif);overflow-wrap:anywhere}
+.piano-library [data-song] i{color:#e9c48ac9;font:italic 16px Georgia}
+.piano-library [data-song] .pl-meta{font-size:12px;text-align:right;color:var(--pl-gold)}
+.piano-library [data-delete]{color:#e9bca8}
+.piano-library p{font-size:13px;color:var(--pl-faint);line-height:1.8;overflow-wrap:anywhere}
+.piano-library .pl-warning:not(:empty){color:#f1c190;margin-top:12px;padding:8px 12px;background:#77542538;border-radius:8px}
+.piano-library label{display:block;margin-top:17px;overflow-wrap:anywhere}
+.piano-library .pl-fields{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:12px}
+.piano-library input,.piano-library textarea{width:100%;display:block;background:#07171888;border:var(--pl-line);border-radius:10px;color:#fcf7eb;user-select:text;outline-color:var(--pl-gold);padding:11px 13px;font-size:16px;line-height:1.6;margin:8px 0 0}
+.piano-library textarea{font-family:ui-monospace,monospace;resize:vertical;letter-spacing:.1em;font-size:18px}
+.piano-library input::placeholder,.piano-library textarea::placeholder{color:#82928f}
+.piano-library .pl-measure{margin-top:6px;color:var(--pl-gold);font-size:12px}
+.piano-library .pl-pad{margin:14px 0;gap:7px;display:grid;grid-template-columns:repeat(10,minmax(0,1fr))}
+.piano-library .pl-pad button{font:18px Georgia;padding:5px}
+.piano-library .pl-actions{border-top:var(--pl-line);padding-top:16px;margin-top:18px}
+.piano-library .pl-body>p{margin:20px 0;font-size:16px}
+@media(max-width:620px){
+ .piano-library .pl-list{grid-template-columns:minmax(0,1fr);gap:8px}
+ .piano-library [data-song]{min-height:62px;padding:9px 11px}
+ .piano-library [data-song] b{font-size:16px}
+ .piano-library .pl-row{gap:6px}
+ .piano-library .pl-custom [data-song]{grid-template-columns:minmax(0,1fr) auto}
+ .piano-library .pl-custom [data-song] i{display:none}
+ .piano-library .pl-custom button{padding:7px;font-size:13px}
+ .piano-library .pl-pad{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media(max-height:540px){
+ .piano-library header{position:static;padding:9px 0}
+ .piano-library header small{display:none}
+ .piano-library h2{font-size:23px}
+ .piano-library .pl-group{margin:8px 0}
+ .piano-library [data-song]{padding:7px;min-height:58px}
+ .piano-library .pl-body textarea{height:76px}
+}
