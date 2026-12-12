@@ -1,0 +1,37 @@
+dialog.trade{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;color:#fbefcf;background:radial-gradient(ellipse at 50% 20%,#224f46,#092624);padding:max(18px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));overflow:auto;overscroll-behavior:contain}
+.trade::backdrop{background:#0c2926}
+.trade[open]{display:flex}
+.trade-frame{width:min(100%,650px);margin:auto;display:grid;gap:clamp(12px,2.8vh,26px)}
+.trade header,.trade footer,.trade-tools{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.trade h2{font:700 clamp(26px,5vw,39px)/1.36 var(--serif);letter-spacing:.08em;margin-top:4px}
+.trade small{color:#e8bd7a;letter-spacing:.09em}
+.trade button{border:1px solid #f7dda24a;font-size:15px;padding:8px 15px;border-radius:7px;min-height:44px;color:inherit}
+.trade button:enabled:hover{background-color:#ffffff17}
+.trade-task{border-top:1px solid #f7dda244;padding-top:14px;line-height:1.8}
+.trade-tools{justify-content:center}
+.trade footer{padding:14px 0 0;border-top:1px solid #f7dda244;color:#d5ded3;font-size:14px}
+.trade [data-check],.trade [data-check]:enabled:hover{background:#eac07a;color:#143832;padding:10px 21px;min-height:48px}
+.trade-pan{margin:0 auto;max-width:460px;min-height:124px;display:flex;justify-content:center;align-items:flex-end;flex-wrap:wrap;align-content:flex-end;border-bottom:13px solid #c7d4c6;border-radius:0 0 26px 26px;padding:0 9px}
+.trade-pan svg{width:14%;max-width:54px;filter:drop-shadow(1px 4px 2px #001d1c55)}
+.trade-scale{display:flex;max-width:343px;align-items:baseline;justify-content:space-evenly;margin:auto;width:82%;padding:7px;background:#0b2824;border:13px solid #658e7f;border-radius:12px 12px 23px 23px;box-shadow:0 6px #284741,0 16px 24px #092c2666}
+.trade-scale strong{font:500 42px/1.25 monospace;color:#cff48f;letter-spacing:.08em}
+.trade [data-grams]{flex:1;padding-inline:4px;background-color:#ffffff0c}
+.trade [data-grams] svg{width:42px}
+.trade [data-grams] span{white-space:nowrap}
+.trade-fabric{height:clamp(192px,35vh,320px);position:relative;background:repeating-linear-gradient(0deg,#0515281a 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,#fff4d90c 0 1px,transparent 1px 3px),#355571;outline:1px dashed #efdbb074;outline-offset:-10px;border-radius:4px;touch-action:none;box-shadow:0 13px 24px #051d1c52}
+.trade-fabric svg{position:absolute;inset:0;width:100%;height:100%}
+.trade-fabric polyline{fill:none;vector-effect:non-scaling-stroke;stroke-width:3px;stroke-linejoin:round}
+.trade-fabric [data-stitch]{position:absolute;border-radius:50%;width:43px;height:43px;min-height:0;transform:translate(-50%,-50%);background:#21405b;touch-action:none}
+.trade-fabric [data-stitch].active{background:#ffcd76;color:#183437;box-shadow:0 0 0 6px #ffcd762b}
+.trade-fabric [data-stitch].sewn{color:transparent;border:0;background:radial-gradient(circle,#ffcd76 0 5px,transparent 6px)}
+.trade-board{padding:7px;border:1px solid #8bada7;border-radius:9px;background:#101f26;box-shadow:0 12px 32px #041d2266}
+.trade-board>div,.trade-board button{display:grid;width:100%;grid-template-columns:repeat(3,1fr);padding:8px 0;gap:0;text-align:center;font-variant-numeric:tabular-nums}
+.trade-board>div{color:#bbd6d4;font-size:13px;letter-spacing:.09em}
+.trade-board button{border:2px solid transparent;border-radius:3px;color:#f8cf89}
+.trade-board button:nth-child(even){background:#1a3138}
+.trade-board button[aria-pressed=true]{border-color:#ffca72;background:#483f2d;color:#fff3d7}
+@media(max-width:520px){.trade-tools{gap:6px}.trade [data-grams]{flex-direction:column;gap:2px;font-size:13px}.trade [data-undo]{padding-inline:10px}.trade [data-check]{padding-inline:14px}.trade footer{font-size:13px}.trade [data-grams] svg{width:33px}}
+@media(max-height:560px){.trade-frame{gap:9px}.trade-task,.trade footer{padding-top:8px}.trade-pan{min-height:67px}.trade-fabric{height:150px}.trade h2{font-size:24px}}
+.trade-fabric .trade-needle{inset:auto;width:37px;height:min(55px,calc(29% - 21px));transform:translate(-50%,calc(-100% - 21px));pointer-events:none;filter:drop-shadow(2px 3px 2px #06172566);transition:top .14s,left .14s}
+.trade-board button{touch-action:none;cursor:ns-resize}
+@media(prefers-reduced-motion:reduce){.trade-fabric .trade-needle{transition:none}}

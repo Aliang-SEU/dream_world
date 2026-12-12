@@ -58,8 +58,7 @@ function soften(model) {
   }
 }
 
-// Open tapered sections meet inside the next fork. A slightly asymmetric
-// collar at the base blends into the roots.
+// Open, tapering branches sit a little way inside the previous fork.
 function branch(b,from,to,r0,r1,paint=bark,n=4) {
   const [dx,dy,dz]=to.map((v,i)=>v-from[i])
   const az=Math.atan2(dx,dz),el=Math.atan2(dy,Math.hypot(dx,dz))
@@ -67,53 +66,69 @@ function branch(b,from,to,r0,r1,paint=bark,n=4) {
     const a=(i+.17)*TAU/n,u=rad*cos(a),v=-rad*sin(a)
     return shift(p,u*cos(az)+v*sin(az)*sin(el),-v*cos(el),-u*sin(az)+v*cos(az)*sin(el))
   })
-  b.belt(paint,ring(from,r0),ring(to,r1))
+  b.belt(paint,ring(shift(from,-dx*.056,-dy*.056,-dz*.056),r0),ring(to,r1))
 }
 
+// Continuous rings keep the trunk closed through bends. Raised ribs at
+// ground level broaden into the roots, fading into the bark as they rise.
 function base(b,r,phase,paint,height,lean) {
-  const foot=[0,.01,0], heel=polar(foot,phase,.038,.35)
-  const elbow=polar(heel,phase,lean,height*.38)
-  const fork=polar(elbow,phase+2.64,lean*.71,height*.62-.36)
-  branch(b,foot,heel,.316,.181,paint,8)
-  branch(b,heel,elbow,.194,.151,paint,7)
-  branch(b,elbow,fork,.166,.134,paint,6)
-  for(let i=0;i<5;i++){
-    const p=polar(foot,phase+i*TAU/5,.31+.21*r(),.016)
-    branch(b,p,heel,.026,.123,paint,3)
+  const foot=[0,.006,0]
+  const fork=polar(foot,phase+.27,lean*.73,height)
+  const bends=[foot,polar(foot,phase,.036,.18),polar(foot,phase,lean*.82,height*.42),
+    polar(foot,phase+.18,lean,height*.69),fork]
+  const radius=[.217,.178,.148,.126,.1]
+  const roots=Array.from({length:9},(_,j)=>j%2?.128*r()+.086:-.02*r())
+  let lower
+  for(let i=0;i<bends.length;i++) {
+    const level=roots.map((reach,j)=>polar(bends[i],phase+j*TAU/9+i*.066,
+      radius[i]+reach*[1,.27,.061,.04,0][i],(i===1||i===2)?reach*.55:0))
+    if(lower)b.belt(paint,lower,level)
+    lower=level
   }
+  b.cap(paint[0],lower)
   return fork
 }
 
-// Stagger the lobes of the canopy. A dark flattened underside, broken
-// silhouette and a few overhanging leafy shoots keep the outer edges soft.
-function cluster(b,r,colors,p,rx,ry,rz,light=0,n=6,sprouts=2) {
-  const a=r()*TAU, dx=(r()-.5)*rx*.39, dz=(r()-.5)*rz*.39
-  const rim=[],crown=[]
-  for(let j=0;j<n;j++){
-    const t=a+(j+r()*.37)*TAU/n,d=.79+r()*.42
-    rim.push(shift(p,rx*d*sin(t),ry*(r()*.52-.49),rz*d*cos(t)))
-    const k=.41+r()*.38
-    crown.push(shift(p,rx*k*sin(t+.32)+dx,ry*(.31+r()*.52),rz*k*cos(t+.32)+dz))
+// A folded blade catches the sky on one flank and shade on the other.
+// Each spray shares an origin, but its leaves vary in curl, reach and tilt.
+function blade(b,r,color,p,a,reach,dy,width) {
+  const tip=polar(p,a,reach,dy)
+  const center=polar(p,a,reach*(.51+.19*r()),dy*.51+width*.28)
+  const side=a+PI*.5
+  b.tri(color,p,polar(center,side,-width,-width*(.12+.55*r())),tip)
+  b.tri(color,p,tip,polar(center,side,width*.92,-width*(.08+.48*r())))
+}
+
+// Keep the shaded heart of a branch small. On its two exposed layers,
+// overlapping leaf fans break up both the silhouette and the upper surface.
+function cluster(b,r,colors,p,rx,ry,rz,light=0,n=6) {
+  const a=r()*TAU, rim=[],crown=[]
+  const pine=colors===leaf.pine
+  const point=(t,d,h)=>shift(p,rx*d*sin(t),ry*h,rz*d*cos(t))
+  const top=point(a,.17,.86),bottom=point(a,-.16,-.59)
+  const size=(rx+rz)*.5
+  for(let i=0;i<n;i++){
+    const t=a+(i+.27*r())*TAU/n
+    rim.push(point(t,.57+.21*r(),.06-.32*r()))
+    crown.push(point(t+.21,.36+.19*r(),.36+.3*r()))
   }
-  const low=shift(p,0,-.79*ry,0),tip=shift(p,dx,.95*ry,dz)
-  for(let j=0;j<n;j++){
-    const k=(j+1)%n
-    b.tri(colors[light],rim[k],rim[j],low)
-    b.quad(colors[light+1+(r()>.71?1:0)],rim[j],rim[k],crown[k],crown[j])
-    b.tri(colors[light+2+(r()>.75?1:0)],crown[j],crown[k],tip)
-  }
-  for(let j=0;j<sprouts;j++){
-    const k=Math.floor(j*n/sprouts),root=rim[k]
-    const dir=Math.atan2(root[0]-p[0],root[2]-p[2])
-    const size=min(rx,rz)*(.22+r()*.22)
-    const start=polar(root,dir,-size*.53,ry*.23)
-    const end=polar(root,dir,size,-ry*.23)
-    for(let v=-1;v<=1;v++) {
-      const left=polar(root,dir+PI/2,v*size*.36,-v*v*size*.16)
-      const right=polar(root,dir+PI/2,(v+1)*size*.36,-((v+1)**2)*size*.16)
-      const point=polar(end,dir+PI/2,(v+.5)*size*.48,(r()-.5)*size)
-      b.tri(colors[light+2],start,left,right)
-      b.tri(colors[light+1],left,point,right)
+  for(let i=0;i<n;i++){
+    const j=(i+1)%n
+    b.tri(colors[light],rim[j],rim[i],bottom)
+    b.quad(colors[light+1],rim[i],rim[j],crown[j],crown[i])
+    b.tri(colors[light+2],crown[i],crown[j],top)
+    for(let layer=0;layer<2;layer++){
+      const t=a+(i+layer*.5+.24*r())*TAU/n
+      const root=layer?point(t,.17,.61):point(t,.49,.13+.25*r())
+      const tint=light+layer+1
+      const blades=layer?2:3
+      for(let k=0;k<blades;k++){
+        const angle=t+(k-(blades-1)*.5)*.7+(r()-.5)*.38
+        const length=size*(.395+.285*r())
+        const lift=ry*((layer?.16:-.24)-r()*.47)
+        const width=size*(pine?.13:.17)*(.74+.58*r())
+        blade(b,r,colors[tint+(r()<.42?1:0)],root,angle,length,lift,width)
+      }
     }
   }
 }
@@ -121,32 +136,43 @@ function cluster(b,r,colors,p,rx,ry,rz,light=0,n=6,sprouts=2) {
 function broadleaf(b,r,kind) {
   const tall=kind==='plane',blossom=kind==='bloom',small=kind==='tree'
   const phase=TAU*r(),paint=tall?sycamore:bark,green=leaf[kind]
-  const fork=base(b,r,phase,paint,tall?1.86:1.28,tall?.146:.21)
-  const arms=small?4:5,spread=tall?1.48:small?1.01:1.32
+  const fork=base(b,r,phase,paint,tall?1.81:1.27,tall?.139:.215)
+  const arms=small?4:5,spread=tall?1.52:small?1.04:1.32
   for(let i=0;i<arms;i++){
-    const a=phase+(i+.21*r())*TAU/arms
-    const reach=spread*(.68+.34*r()),lift=.51+r()*.32
+    const a=phase+(i+.29*r())*TAU/arms
+    const reach=spread*(.76+.33*r()),lift=.42+r()*.39
     const crook=polar(fork,a,reach*.51,lift)
-    branch(b,fork,crook,.113,.083,paint,5)
+    branch(b,fork,crook,.093,.065,paint,5)
     for(let j=0;j<(small?2:3);j++){
-      const dir=a-.82+j*.78+r()*.23
-      const h=(j===1?.37:.06)+.46*r()
-      const end=polar(crook,dir,reach*(.33+.44*r()),h)
-      branch(b,crook,end,.072,.026,paint)
-      const size=(.72+r()*.33)*(small?.8:1)
-      const tint=h>.59?1:0
-      cluster(b,r,green,end,size,size*(tall?.89:.69),size*.93,tint,7,2)
-      const pos=polar(end,dir,.46*size,size*(.36+.22*r()))
-      const c=blossom&&j!==0?leaf.flowers:green
-      cluster(b,r,c,pos,.55*size,.47*size,.52*size,tint+1,5,1)
+      const dir=a-.72+j*(small?1.16:.75)+r()*.25
+      const h=(j===1?.52:.08)+.54*r()
+      const end=polar(crook,dir,reach*(.37+.43*r()),h)
+      branch(b,crook,end,.062,.023,paint)
+      const s=(.78+r()*.31)*(small?.84:1)
+      const tint=h>.62?1:0
+      cluster(b,r,green,end,s,s*(tall?.87:.73),s*.94,tint,blossom?4:5)
+      if(blossom)flowerSpray(b,r,end,s,dir)
     }
   }
-  const top=polar(fork,phase+1,.35,tall?1.86:small?1.44:1.47)
-  branch(b,fork,top,.111,.043,paint,5)
-  cluster(b,r,green,top,.91,.86,.96,2,7,2)
-  if(!small)for(let i=0;i<2;i++) {
-    const q=polar(top,phase+i*2.757,.657,.04+r()*.22)
-    cluster(b,r,blossom?leaf.flowers:green,q,.62,.555,.68,2,6,1)
+  const top=polar(fork,phase+1,.24,tall?1.86:small?1.46:1.51)
+  branch(b,fork,top,.093,.037,paint,5)
+  cluster(b,r,green,top,.94,.87,.93,2,7)
+  if(!small)for(let i=0;i<2;i++){
+    const q=polar(top,phase+i*2.76,.688,.04+r()*.23)
+    cluster(b,r,green,q,.69,.56,.72,2,5)
+    if(blossom)flowerSpray(b,r,q,.78,phase+i*2.76)
+  }
+}
+
+function flowerSpray(b,r,p,size,a) {
+  for(let i=0;i<3;i++){
+    const dir=a+i*2.4
+    const h=size*(.39+.11*r())
+    const root=polar(p,dir,size*(.12+.42*r()),h)
+    for(let j=0;j<3;j++){
+      const tint=2+Math.floor(r()*4)
+      blade(b,r,leaf.flowers[tint],root,dir+j*2.094,size*(.11+.108*r()),.014+r()*.082,.081*size)
+    }
   }
 }
 
@@ -155,41 +181,39 @@ function pine(b,r) {
   let last=base(b,r,phase,bark,1.23,.34)
   for(let i=0;i<7;i++) {
     const dir=phase+i*2.43+.25*r(),t=i/7
-    const node=polar(last,dir,.12+.15*r(),.308+r()*.093)
-    branch(b,last,node,.145-.09*t,.121-.088*t,bark,5)
+    const node=polar(last,dir,.08+.15*r(),.308+r()*.093)
+    branch(b,last,node,.117-.077*t,.107-.075*t,bark,5)
     const len=(1.15+.26*r())*(1-.6*t),joint=polar(node,dir,len*.64,-.17+r()*.21)
     branch(b,node,joint,.074,.06)
     for(let j=0;j<2;j++) {
       const a=dir+(j?.65:-.59)
       const end=polar(joint,a,len*.68,.174+r()*.16)
       branch(b,joint,end,.057,.021)
-      const s=(1-.35*t)*(.9+.18*r())
-      cluster(b,r,c,end,.825*s,.417*s,.76*s,i>4?1:0,7,3)
-      const bud=polar(end,a,.42*s,.118)
-      cluster(b,r,c,bud,.41*s,.23*s,.41*s,1,5,1)
+      const s=(1-.35*t)*(.96+.18*r())
+      cluster(b,r,c,end,.852*s,.442*s,.76*s,i>4?1:0,5)
     }
     last=node
   }
-  cluster(b,r,c,shift(last,0,.26,0),.72,.591,.689,2,7,2)
+  cluster(b,r,c,shift(last,0,.21,0),.75,.564,.695,2,6)
 }
 
 function willow(b,r) {
   const c=leaf.willow,phase=r()*TAU
-  const fork=base(b,r,phase,bark,1.77,.398)
-  for(let j=0;j<9;j++) {
-    const dir=phase+j*2.399+.31*r(),high=j>5
+  const fork=base(b,r,phase,bark,1.77,.43)
+  for(let j=0;j<8;j++) {
+    const dir=phase+j*2.399+.31*r(),high=j>4
     const elbow=polar(fork,dir,high?.35:.72,.43+.26*r())
     const node=polar(elbow,dir+.55,high?.242:.49,high?1.16:.44+.41*r())
     branch(b,fork,elbow,.105,.078,bark,5)
     branch(b,elbow,node,.091,.04)
-    const s=.89+r()*.15
-    cluster(b,r,c,node,s,s*.738,s*.93,high?2:0,7,1)
-    for(let i=0;i<8;i++){
-      const a=dir+(i/7-.5)*3.56+r()*.15
-      const origin=polar(node,a,s*(.39+.39*r()),.18+.31*r())
+    const s=.92+r()*.16
+    cluster(b,r,c,node,s,s*.77,s*.93,high?2:0,5)
+    for(let i=0;i<6;i++){
+      const a=dir+(i/5-.5)*3.56+r()*.15
+      const origin=polar(node,a,s*(.4+.23*r()),.12+.19*r())
       const length=min(origin[1]-.44,(high?.72:1.36)+1.27*r())
-      const tilt=.16+.25*r(),width=.067+r()*.056
-      const center=(t)=>shift(polar(origin,a,tilt*(1-(1-2*t)**2)+.228*t,-length*t),.182*t*t,0,.093*t)
+      const tilt=.24+.31*r(),width=.029+r()*.031
+      const center=t=>shift(polar(origin,a,tilt*(1-(1-2*t)**2)+.228*t,-length*t),.182*t*t,0,.093*t)
       const point=(t,k)=>polar(center(t),a+PI*.5+.65*t,k*width)
       const A=point(0,-.41),B=point(0,.41),C=point(.31,-1),D=point(.31,1)
       const E=point(.67,-.51),F=point(.67,.51),G=center(1)
@@ -197,19 +221,20 @@ function willow(b,r) {
       b.quad(c[light],A,C,D,B);b.quad(c[light],A,B,D,C)
       b.quad(c[light+1],C,E,F,D);b.quad(c[light+1],C,D,F,E)
       b.tri(c[light+1],E,G,F);b.tri(c[light+1],E,F,G)
-      if(i%2){
-        const tip=polar(center(.83),a+PI*.5,.166,-.071)
-        b.tri(c[light],F,E,tip);b.tri(c[light],E,F,tip)
+      for(const [pivot,side] of [[.32,-1],[.57,1],[.68,-1]]) {
+        const o=center(pivot),q=polar(o,a+PI*.52,.155*side,-.244)
+        const edge=polar(o,a+PI*.52,.11*side,-.079)
+        b.tri(c[light+1],o,q,edge);b.tri(c[light+1],o,edge,q)
       }
     }
   }
 }
 
 function hedge(b,r){
-  for(let i=0;i<5;i++){
-    const q=[(i-2)*.447,.288+r()*.16,(r()-.5)*.481]
+  for(let i=0;i<4;i++){
+    const q=[(i-1.5)*.58,.288+r()*.16,(r()-.5)*.481]
     const s=.457+r()*.28
-    cluster(b,r,leaf.hedge,q,s,s*.863,s,i%2,6,2)
+    cluster(b,r,leaf.hedge,q,s,s*.863,s,i%2,4)
   }
 }
 

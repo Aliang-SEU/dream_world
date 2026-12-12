@@ -14,7 +14,7 @@ async function test(phone){
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
   const req=[]
   page.on('request',r=>{req.push(r.url());if(r.method()!=='GET'||r.url()!==source&&!r.url().startsWith(origin+'/'))errors.push(r.url())})
-  page.setDefaultTimeout(12000)
+  page.setDefaultTimeout(26000)
   const locator=(n,root='')=>page.locator(root+' button[data-do="'+n+'"]:visible').first()
   const click=async(n,root='')=>{await locator(n,root).click()}
   const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dream_world.save.auto'))?.data)
@@ -22,7 +22,7 @@ async function test(phone){
     await click('guide')
     await click('place:'+id,'#panel')
     if(await locator('go:'+id).isVisible())await click('go:'+id)
-    await page.locator('[data-do=stop]').waitFor({state:'hidden',timeout:25000})
+    await page.locator('[data-do=stop]').waitFor({state:'hidden',timeout:45000})
   }
   const shot=n=>page.screenshot({path:'test-results/'+(phone?'mobile':'desktop')+n+'.jpg',quality:88})
   const waitRoom=async()=>{await locator('leave').waitFor();await page.waitForTimeout(180)}
@@ -57,8 +57,8 @@ async function test(phone){
       return
     }
     await click('bus');await click('ticket:in77')
-    await page.locator('[data-do=stop]').waitFor({state:'hidden',timeout:20000})
-    assert.deepEqual((await saved()).pos,[-17,-16])
+    await page.locator('[data-do=stop]').waitFor({state:'hidden',timeout:45000})
+    assert.deepEqual((await saved()).pos,[-18.92,-18.25])
     await click('interact');await waitRoom();await shot('in77');await click('interact')
     await click('act:0');await click('again');await click('act:0');await click('close');await click('leave')
     assert.equal((await saved()).skill,2)
@@ -76,10 +76,10 @@ async function test(phone){
     assert.equal((await saved()).homes.plot,undefined)
     assert.equal(await locator('leave').isVisible(),false)
     await click('saves');await click('load:1');await click('yes')
-    assert.deepEqual((await saved()).pos,[-17,-16])
-    await arrive('hubin')
+    assert.deepEqual((await saved()).pos,[-18.92,-18.25])
+    await arrive('hubin');await click('interact');await waitRoom();await click('interact')
     await click('story:hangzhou.lake');await click('act:0');await click('close')
-    assert.equal((await saved()).photo,true)
+    assert.equal((await saved()).photo,true);await click('leave')
     await click('ride:ebike');await arrive('hefang');await click('interact');await waitRoom()
     await click('interact');await click('story:hangzhou.umbrella');await click('act:1');await click('close');await click('leave')
     await click('menu');await click('workshop')

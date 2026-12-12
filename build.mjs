@@ -31,7 +31,7 @@ const options=inline=>({entryPoints:['src/main.js'],bundle:true,minify:true,lega
   }
 }]})
 const template=await readFile('src/index.html','utf8')
-const css=await readFile('src/style.css','utf8')+await readFile('src/home/editor.css','utf8')
+const css=(await Promise.all(['style','home/editor','cities/craft','cities/trade','cities/outings','cities/visits'].map(f=>readFile('src/'+f+'.css','utf8')))).join('\n')
 const license=await readFile('node_modules/three/LICENSE','utf8')
 const html=script=>template.replace('/*CSS*/',()=>css).replace('<!--SCRIPT-->',()=>script+'<!-- Three.js\n'+license+'-->')
 await rm('dist',{force:true,recursive:true});await mkdir('offline',{recursive:true})

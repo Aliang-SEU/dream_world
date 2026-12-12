@@ -1,20 +1,12 @@
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
+import { base as district, files, json, ids, overlays as patches, district as merged } from './district.mjs';
 import { test } from 'node:test';
 import { makeDistrict, dist, mix, lengthOf } from '../src/world.js';
 import { act, ageOK, choices, createLife, familyOptions, funds, reason, rides, sleep, validLife } from '../src/life.js';
 import { createLocalStore } from '../src/local.js';
 import { parsePack } from '../src/contributions.js';
 
-const dir = new URL('../data/hangzhou/shangcheng/', import.meta.url);
-const json = async file => JSON.parse(await readFile(new URL(file, dir), 'utf8'));
-async function files(folder) {
-  const names = (await readdir(new URL(folder, dir))).filter(n => n.endsWith('.json')).sort();
-  return Promise.all(names.map(n => json(folder + '/' + n)));
-}
-const district = await json('district.json');
-const patches = await files('overlays');
-const stories = parsePack(JSON.stringify((await files('stories')).flat()), new Set(district.places.map(p => p.id)));
+const stories = parsePack(JSON.stringify(await files('stories')), ids);
 const years = district.years;
 const person = (world, changes = {}) =>
   createLife({ name: ' 小林 ', age: 26, year: world.year, family: '与家人同住', ...changes }, world);
@@ -66,7 +58,7 @@ test('开局年与建筑覆盖按街区、年代、槽位隔离', () => {
 });
 
 for (const year of years) {
-  const world = makeDistrict(district, year, patches);
+  const world = merged(year);
   const { places, nodes, stops } = world;
   const cash = n => funds(year, n);
   const store = () => createLocalStore(s => validLife(s, world), null);
@@ -90,6 +82,11 @@ for (const year of years) {
       near(lengthOf(path), footCosts.home[id], id);
     }
     for (const p of Object.values(places)) {
+      if (p.door) {
+        near(world.project(p.point).d, 0, p.id);
+        assert.ok(lengthOf(world.route(nodes.home,p.point))>0);
+        continue;
+      }
       assert.deepEqual(p.point, nodes[p.node ?? p.id]);
       near(lengthOf(world.route(p.point, nodes.home)), footCosts[p.node ?? p.id].home, p.id);
     }
@@ -125,8 +122,8 @@ for (const year of years) {
       const s = person(world, { age, family });
       assert.equal(s.name, '小林');
       assert.equal(s.money, { 1986: 20, 2006: 235, 2026: 560 }[year]);
-      assert.deepEqual(s.pos, nodes.home);
-      assert.notEqual(s.pos, nodes.home);
+      assert.deepEqual(s.pos, places.home.curb);
+      assert.notEqual(s.pos, places.home.curb);
       assert.equal(validLife(s, world), true);
       assert.equal(rides(s).includes('bike'), age >= 12);
       assert.equal(rides(s).includes('ebike'), age >= 16 && year >= 2006);
@@ -160,7 +157,7 @@ for (const year of years) {
     sleep(last, world);
     assert.equal(last.energy, 100);
     assert.equal(last.money, 0);
-    assert.deepEqual(last.pos, nodes.home);
+    assert.deepEqual(last.pos, places.home.curb);
   });
 
   test(year + ' 未成年可以写观察手记，但不能建造、买卖或加建', () => {
@@ -251,8 +248,8 @@ test('自定义地块只替换一栋外观楼，原存档、其他地块和路�
   const {extendDistrict}=await import('../src/sites.js')
   const lots=await json('lots.json')
   const patch=await json('../../../examples/open-a-shop.json')
-  const {data,replacements}=extendDistrict(district,lots,[...patches,patch])
-  const old=makeDistrict(district,2026,patches),world=makeDistrict(data,2026,replacements)
+  const {data,replacements}=extendDistrict(district,lots,[patch])
+  const old=makeDistrict(district,2026),world=makeDistrict(data,2026,replacements)
   assert.equal(world.lots.length,lots.length-1)
   assert.equal(world.places.teahouse.kind,'tea')
   assert.deepEqual(old.nodes,world.nodes)

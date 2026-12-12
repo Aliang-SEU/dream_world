@@ -1,0 +1,26 @@
+dialog.outing{position:fixed;inset:0;margin:0;border:0;padding:0;width:100%;max-width:none;height:100%;max-height:none;background:#123837;color:#fff5da;overflow:hidden}
+.outing[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;isolation:isolate}
+.outing .oview,.outing .oveil{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.outing .oveil{background:linear-gradient(#072a2bf0,#12343138 36%,#052a2940 58%,#072c2cf7);z-index:-1}
+.outing header,.outing footer{padding:clamp(14px,4vh,46px) max(18px,6vw);text-shadow:0 1px 5px #132725}
+.outing header{display:flex;align-items:center;justify-content:space-between;padding-top:max(20px,env(safe-area-inset-top))}
+.outing header span{font-size:13px;color:#efc888;letter-spacing:2px}
+.outing h2{font:600 clamp(22px,4vw,38px)/1.35 var(--serif)}
+.outing button{background:#133c38e8;color:#fff4d9;border:1px solid #eed5a773;border-radius:24px;padding:9px 18px;min-height:44px;white-space:nowrap}
+.outing section,.outing footer{display:grid;place-items:center}
+.outing section{position:relative;min-height:0}
+.outing footer{text-align:center;padding-bottom:max(26px,env(safe-area-inset-bottom));gap:14px}
+.outing .otools{display:flex;align-items:center;justify-content:center;gap:10px}
+.outing .otools:empty{display:none}
+.outing .otools input{width:min(49vw,310px);height:44px;accent-color:#edbc73}
+.outing .oknot,.outing .obridge,.outing .olens{position:absolute;width:min(96vw,630px);height:min(100%,410px);filter:drop-shadow(0 4px 8px #12262273)}
+.outing .oknot svg{width:100%;height:100%}
+.outing .oknot button{position:absolute;transform:translate(-50%,-50%);width:50px;height:50px;padding:0;font-size:22px}
+.outing .ogrip{top:87%;left:50%;touch-action:none;cursor:grab}
+.outing button.hot,.outing [data-ready="1"],.outing .ogrip{background:#f4ca83;color:#113533;box-shadow:0 0 0 5px #ffd89742}
+.outing .olens{height:auto;aspect-ratio:1;width:min(82vw,51vh,465px);border:2px solid #fff1d5;border-radius:50%;box-shadow:0 0 0 13px #133a37a6,0 0 0 120vmax #0b2b294a;pointer-events:none;filter:none}
+.outing .olens i,.outing .olens b{position:absolute;left:50%;top:50%;width:34%;height:34%;transform:translate(-50%,-50%);border:2px solid #fff7e2;border-radius:100%}
+.outing .olens b{width:8%;height:8%;background:#ffcc64;box-shadow:0 0 22px #ffb435}
+.outing .olens.hit i{border:4px solid #f8cf79}
+@media(max-width:450px){.outing button{padding:8px 11px}.outing .otools{gap:6px}.outing footer{padding-inline:8px;font-size:14px}}
+@media(max-height:510px){.outing header,.outing footer{padding:5px 18px;gap:4px}.outing h2{font-size:20px}.outing .oknot button{width:40px;height:40px;min-height:40px}.outing .olens{width:44vh}}

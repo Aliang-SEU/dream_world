@@ -27,7 +27,7 @@ export function block(kind, year=2026, seed=0) {
   b.rand=rand
   b.year=year
   b.box(stone,0,.04,0,8,.08,6)
-  ;(Object.hasOwn(kinds,kind)?kinds[kind]:lane)(b)
+  ;(Object.hasOwn(kinds,kind)?kinds[kind]:lane)(b,seed)
   return b.model()
 }
 
@@ -221,46 +221,240 @@ function lane(b) {
   box(roof,0,4.85,-.45,.16,.11,4.81)
 }
 
-function flat(b) {
-  const {box,pick,rand,year}=b,front=face(b),rear=face(b,2)
-  const levels=pick([3,4,4,5]),h=levels*1.73+.19, paint=pick(brick), trim=pick([red,slate,green])
-  box(paint,0,h/2,-.422,7.54,h,4.645)
-  box(sand,0,.23,-.422,7.61,.33,4.72)
-  box(paper,0,h,-.422,7.86,.2,4.99)
-  box(granite,0,h+.142,-.422,7.87,.105,5.01)
-  terrace(b,h+.204,-.422,4.682,'flat')
-  box(stone,0,h*.5,1.988,1.23,h,.22)
-  const left=face(b,1),right=face(b,3)
-  for(let i=0;i<levels;i++) {
-    const y=.18+i*1.73
-    panes(front,0,y+.67,2.117,i?.74:1.02,i?.84:1.46,ink,i?ice:deep)
-    for(const s of sides) {
-      for(const j of [1.52,2.93]){
-        panes(rear,s*j,y+.865,2.766,1.12,.896,paper,pick([glass,deep,honey]))
-      }
-      panes(left,.43+s*1.37,y+.85,3.794,.9,.83,paper,pick([glass,deep,sky]))
-      panes(right,-.43+s*1.37,y+.85,3.794,.9,.83,paper,pick([glass,deep,sky]))
-      const x=s*1.76
-      panes(front,x,y+.81,1.924,1.85,1.37,paper,pick([glass,deep,sky,honey,deep]),3)
-      panes(front,s*3.212,y+.917,1.924,.78,.96,paper,pick([glass,deep,sky]))
-      box(paper,x,y+.027,2.362,2.07,.112,.97)
-      box(i===0?trim:paint,x,y+.296,2.788,2.05,.51,.122)
-      box(paper,x,y+.573,2.795,2.11,.083,.165)
-      for(const q of sides) box(paper,x+q*.98,y+.322,2.394,.1,.519,.795)
-      if(i===levels-1 || rand()<.25) shade(b,x,y+1.588,1.94,2.028,.82,pick(fabric))
-      else if(rand()<.36)panes(front,x,y+1.127,2.816,2.038,1.006,sill,glass,4)
-      if(i && (rand()<.37 || (s===1&&i===1))) {
-        front(ink,x,y+1.082,2.861,1.93,.035)
-        const tint=pick(fabric)
-        front(tint,x-.27,y+.896,2.867,.55,.43)
-        front(tint,x-.27,y+1.037,2.878,.84,.164)
-        front(white,x+.49,y+.835,2.878,.427,.557)
-      }
-      if(year>=2006 && (rand()<.61 || i===1)) ac(b,s*3.19,y+.235,2.04)
+// Thin rails and tubing attached to a facade need only a pair of triangles.
+function stroke(draw,c,z,x,y,u,v,w){
+  const k=.5*w/Math.hypot(u-x,v-y),a=(v-y)*k,d=(x-u)*k
+  draw.patch(c,z,[x+a,y+d],[u+a,v+d],[u-a,v-d],[x-a,y-d])
+}
+
+// Low pitched tile roofs on renovated walk-ups, with vented gable ends.
+function attic(b,h,clay){
+  const {box,quad,tri}=b,c=clay?0x905943:roof,cap=clay?0xb0785e:slate
+  for(const s of sides){
+    const p=(x,t)=>[s*x,h+.19+.846*t,-.39+s*2.57*(1-t)]
+    quad(c,p(-3.94,0),p(3.94,0),p(3.94,1),p(-3.94,1))
+    for(let i=1;i<24;i++){
+      const x=7.88*(i/24-.5)
+      const top=t=>{const a=p(x,t);a[1]+=.037;return a}
+      quad(cap,p(x-.046,0),top(0),top(1),p(x-.046,1))
+      quad(c,top(0),p(x+.046,0),p(x+.046,1),top(1))
+    }
+    box(ink,0,h+.148,p(0,0)[2],7.88,.118,.076)
+    const g=face(b,s>0?1:3),x=.39*s
+    tri(paper,[3.806*s,h+.091,-.39+2.57*s],[3.806*s,h+.091,-.39-2.57*s],[3.806*s,h+.958,-.39])
+    g(tar,x,h+.433,3.818,.69,.283)
+    for(const d of [-1,0,1]) g(stone,x,h+.432+d*.076,3.832,.654,.035)
+    const u=s*2.72
+    box(sand,u,h+.919,-1.12,.48,.495,.393)
+    box(ink,u,h+1.19,-1.12,.43,.097,.361)
+    box(sill,u,h+1.262,-1.12,.566,.074,.473)
+  }
+  box(cap,0,h+1.037,-.39,7.93,.141,.183)
+}
+
+function entrance(b,draw,accent,unit){
+  const {box}=b
+  box(stone,0,.126,2.532,1.364,.092,.866)
+  box(sill,0,.208,2.435,1.258,.074,.664)
+  draw(ink,0,.91,2.112,1.106,1.34)
+  for(const s of sides){
+    draw(accent,s*.253,.797,2.129,.484,1.027)
+    draw(deep,s*.253,.939,2.138,.402,.661)
+    draw.patch(glass,2.151,[s*.253-.201,.847],[s*.253+.201,1.072],[s*.253+.201,1.269],[s*.253-.201,1.269])
+    draw(steel,s*.253,.422,2.15,.406,.178)
+    draw(white,s*.077,.821,2.169,.034,.257)
+    box(granite,s*.59,.941,2.237,.114,1.48,.307)
+    draw(paper,s*.587,.327,2.402,.103,.204)
+  }
+  draw(honey,0,1.453,2.126,.988,.154)
+  for(let i=-2;i<3;i++)draw(ink,i*.194,1.449,2.135,.036,.167)
+  box(accent,0,1.675,2.462,1.482,.132,.838)
+  box(sill,0,1.765,2.455,1.541,.068,.911)
+  // Blue enamel unit number, set on the projecting canopy fascia.
+  draw(0x254d6d,0,1.692,2.919,.462,.242)
+  const segments=[[0,2,1,2],[1,2,1,1],[1,1,1,0],[1,0,0,0],[0,0,0,1],[0,1,0,2],[0,1,1,1]]
+  for(const i of ['012345','12','01643','01623','5612'][unit]){
+    const [x,y,u,v]=segments[i]
+    stroke(draw,white,2.931,.087*x-.044,1.61+.081*y,.087*u-.044,1.61+.081*v,.027)
+  }
+  // Mail slots and a small red notice board beside the stairwell.
+  draw(ink,-1.76,.483,2.875,.934,.395)
+  for(let i=0;i<4;i++)for(const j of sides){
+    const x=-2.087+.218*i,y=.481+j*.089
+    draw(0x89948d,x,y,2.888,.202,.165)
+    draw(deep,x,y+.036,2.896,.147,.025)
+  }
+  draw(red,1.76,.477,2.876,.869,.375)
+  for(let j=-1;j<=1;j++){
+    draw(j?paper:honey,1.76+j*.254,.462,2.889,.217,.247)
+    draw(sand,1.76+j*.254,.514,2.899,.165,.034)
+  }
+}
+
+function cycleShelter(b,draw,x){
+  const {box,quad}=b
+  for(const s of sides)box(steel,x+s*.476,.71,2.788,.039,1.277,.039)
+  const p=(u,v)=>[x+u,1.54-.195*v,1.939+v]
+  quad(0x497874,p(-.559,1),p(.559,1),p(.559,0),p(-.559,0))
+  for(let i=-2;i<=2;i++)quad(0x91aaa6,p(.218*i-.022,1),p(.218*i+.022,1),
+    [x+.218*i+.022,1.561,1.939],[x+.218*i-.022,1.561,1.939])
+  box(steel,x,1.338,2.937,1.14,.077,.049)
+  // A step-through city bicycle with a rear rack and a front wire basket.
+  for(const s of sides){
+    const p=(i,r)=>[x+.298*s+Math.cos(i*Math.PI/5)*r,.239+Math.sin(i*Math.PI/5)*r]
+    for(let i=0;i<10;i++)draw.patch(ink,2.546,p(i,.159),p(i+1,.159),p(i+1,.132),p(i,.132))
+    for(let i=0;i<5;i++)stroke(draw,steel,2.55,...p(i,.14),...p(i+5,.14),.009)
+  }
+  const line=(c,a,y,d,v,w=.035)=>stroke(draw,c,2.568,x+a,y,x+d,v,w)
+  line(ink,-.306,.235,-.129,.454)
+  line(red,-.121,.521,-.048,.232)
+  line(red,-.306,.235,-.052,.235)
+  line(red,-.052,.235,.22,.472)
+  line(ink,.305,.235,.197,.612)
+  line(ink,.197,.612,.114,.614,.046)
+  draw(ink,x-.13,.52,2.581,.145,.048)
+  draw(steel,x-.285,.429,2.577,.253,.029)
+  draw.patch(walnut,2.583,[x+.259,.446],[x+.388,.446],[x+.418,.581],[x+.241,.581])
+}
+
+function flowers(b,draw,x,y){
+  const pot=b.pick([red,oak,0x976451]),tips=b.pick([0xd5907c,0xf2ce89,paper])
+  b.box(pot,x,y+.077,2.775,.547,.152,.185)
+  draw(wood,x,y+.132,2.878,.568,.048)
+  for(let i=-3;i<=3;i++){
+    const u=x+i*.066,v=y+.23+.122*b.rand()
+    const p=[u+i*.038,v,2.776+.057*Math.sin(i*2)]
+    b.tri(i%2?0x507242:0x809152,[u-.079,y+.151,2.84],[u+.071,y+.151,2.84],p)
+    if(i%2)draw(tips,p[0],v-.024,p[2]+.033,.052,.055)
+  }
+}
+
+function laundry(b,draw,x,y,sheet){
+  const tint=b.pick([0x577a95,0xcb8b73,0x789286,0xe5b969]),z=2.902
+  draw(steel,x,y,z,1.972,.028)
+  for(const s of sides)draw(ink,x+s*.932,y+.125,z,.03,.28)
+  if(sheet){
+    // A hanging quilt with uneven folded edges and two woven stripes.
+    for(let j=0;j<6;j++){
+      const p=i=>[x-.773+i*.256,y-.733+.032*Math.cos(i*1.8)]
+      draw.patch(j%2?ivory:0xd4d6cf,z+.013,p(j),p(j+1),[p(j+1)[0],y],[p(j)[0],y])
+    }
+    for(const d of [0,.078])draw(tint,x,y-.61+d,z+.027,1.539,.031)
+  }else{
+    const u=x-.38
+    draw(tint,u,y-.339,z+.016,.418,.492)
+    for(const s of sides){
+      stroke(draw,tint,z+.017,u+s*.164,y-.15,u+s*.383,y-.294,.166)
+      stroke(draw,white,z+.021,u+s*.288,y-.232,u+s*.273,y-.21,.16)
+    }
+    draw(white,u,y-.092,z+.024,.184,.039)
+    draw(paper,x+.409,y-.309,z+.016,.422,.608)
+    draw(tint,x+.409,y-.534,z+.026,.422,.052)
+  }
+  for(const u of sheet?[-.68,.68]:[-.53,-.22,.253,.572])draw(oak,x+u,y-.035,z+.032,.036,.103)
+}
+
+function balcony(b,draw,x,y,paint,trim,closed,shadeTop,load){
+  const {box,pick,quad}=b
+  box(sill,x,y+.025,2.366,2.057,.106,.976)
+  box(paint,x,y+.306,2.788,2.051,.474,.12)
+  box(paper,x,y+.563,2.785,2.098,.059,.162)
+  draw(trim,x,y+.152,2.864,2.041,.065)
+  // Return walls, including their inside faces and the top coping.
+  for(const s of sides){
+    const p=(r,v,t)=>[x+s*r,y+v,2.369+s*t]
+    for(const [r,d] of [[1.025,1],[.951,-1]]){
+      const a=.37*d
+      quad(paper,p(r,.076,a),p(r,.076,-a),p(r,.579,-a),p(r,.579,a))
+    }
+    quad(paper,p(.951,.579,.37),p(1.025,.579,.37),p(1.025,.579,-.37),p(.951,.579,-.37))
+    if(closed){
+      const side=face(b,s>0?1:3)
+      side(sill,-s*2.344,y+1.139,s*x+1.025,.898,1.12)
+      side(glass,-s*2.344,y+1.139,s*x+1.036,.792,.967)
+      side(sill,-s*2.344,y+1.409,s*x+1.042,.82,.037)
     }
   }
-  box(trim,0,1.754,2.45,1.5,.124,.83)
-  for(const s of sides) box(stone,3.69*s,h*.5,1.943,.09,h-.13,.105)
+  if(closed){
+    panes(draw,x,y+1.136,2.812,2.049,1.107,sill,pick([deep,glass,sky]),4)
+    draw(sill,x,y+1.412,2.857,2.041,.049)
+    box(trim,x,y+1.67,2.367,2.092,.074,.983)
+  }else{
+    panes(draw,x,y+.824,1.952,1.856,1.347,trim,pick([deep,glass,sky,honey]),3)
+    if(shadeTop)shade(b,x,y+1.609,1.943,2.052,.903,pick(fabric))
+    if(load)laundry(b,draw,x,y+1.233,load==='quilt')
+    else flowers(b,draw,x+pick([-.484,.468]),y+.593)
+  }
+}
+
+function flat(b,seed) {
+  const {box,pick,rand,year}=b,front=face(b),rear=face(b,2)
+  // The district reuses four seeds. Keep distinct roof lines even when the
+  // random generator would otherwise choose the same height for all four.
+  const style=seed&3,levels=[3,5,4,4][style],h=levels*1.73+.19
+  const paint=[0xd0cbb6,0xccc6b7,0xc79d83,0xd7c8ad][style]
+  const trim=[slate,green,0x795349,0x476d6c][style],pitched=style%2===0
+  const band=pick([sand,0xc1b7a6,0xb3ac9b]),edges=[face(b,1),face(b,3)]
+  box(paint,0,h/2,-.422,7.54,h,4.645)
+  box(granite,0,.21,-.422,7.612,.262,4.72)
+  box(paper,0,h,-.422,7.86,.2,4.99)
+  if(pitched)attic(b,h,style===2)
+  else {
+    box(granite,0,h+.142,-.422,7.87,.105,5.01)
+    terrace(b,h+.204,-.422,4.682,'flat')
+  }
+  box(paper,0,h*.5,1.988,1.265,h,.22)
+  entrance(b,front,trim,style+1)
+  const sheltered=style===3||style===0
+  if(sheltered)cycleShelter(b,front,3.31)
+  for(const s of sides){
+    box(sill,3.684*s,h*.5,1.953,.069,h-.132,.083)
+    box(trim,s*.59,(h+1.79)*.5,2.121,.077,h-1.79,.076)
+    const side=edges[s>0?0:1]
+    side(band,.421*s,h*.5,3.784,.716,h-.27)
+    side(granite,.31*s,h*.5,3.798,.087,h-.29)
+    side(paper,.281*s,h*.5,3.809,.053,h-.25)
+    side(steel,.65*s,.854,3.829,.436,.546)
+    side(stone,.65*s,.861,3.844,.367,.462)
+    side(ink,.65*s,.964,3.857,.25,.102)
+  }
+  // Modest service windows on the side and rear elevations leave geometry
+  // for the glazed balconies, laundry and planting visible from the street.
+  const small=(draw,x,y,z,w)=>{
+    draw(sill,x,y,z,w,.885)
+    draw(pick([glass,deep,sky,deep,honey]),x,y,z+.012,w-.117,.774)
+    draw(steel,x,y,z+.026,.039,.774)
+    draw(ice,x,y+.195,z+.026,w-.117,.04)
+    if(rand()<.36) draw(sand,x-w*.257,y,z+.021,w*.279,.771)
+  }
+  for(let i=0;i<levels;i++) {
+    const y=.18+i*1.73
+    if(i){
+      panes(front,0,y+.587,2.117,.892,.942,trim,ice,3)
+      front(trim,0,y+.784,2.168,.84,.047)
+      front(band,0,y-.016,2.123,1.086,.157)
+    }
+    for(const s of sides) {
+      for(const j of [1.52,2.93]) small(rear,s*j,y+.876,2.777,1.12)
+      for(const side of edges){
+        const t=side===edges[0]?1:-1
+        small(side,.421*t+s*1.367,y+.873,3.795,.933)
+      }
+      const side=edges[s>0?0:1]
+      side(band,.421*s,y+1.512,3.786,4.61,.097)
+      side(steel,.31*s,y+1.377,3.818,.166,.046)
+      front(steel,3.684*s,y+1.376,2.007,.128,.053)
+      const wash=i===1&&s===1?'quilt':i===2&&s===-1?'shirt':null
+      const closed=i>0&&!wash&&rand()<(style===1?.78:.46)
+      const awning=i===levels-1||(!i&&(!sheltered||s<0))||rand()<.21
+      balcony(b,front,s*1.76,y,i?paint:band,trim,closed,awning,wash)
+      panes(front,s*3.212,y+.917,1.936,.791,.96,paper,pick([glass,deep,sky]))
+      if(year>=2006&&(i||s<0||!sheltered)&&(rand()<.62||i===1)){
+        ac(b,s*3.19,y+.232,2.04)
+        stroke(front,sill,1.999,s*3.666,y+.626,s*3.426,y+.357,.041)
+      }
+    }
+  }
 }
 
 function office(b) {

@@ -1,3 +1,4 @@
+import {validVisits,settleVisit} from './cities/visits.js'
 import {validHomes} from "./home/design.js"
 import {clamp} from './world.js'
 export const familyOptions=['独自生活','与家人同住','二人世界','有儿女']
@@ -7,7 +8,7 @@ export const funds=(year,base)=>Math.sign(base)*Math.max(base?1:0,Math.round(Mat
 export const clock=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')
 export function createLife({name,year,age,family},world){
   if(!ageOK(age,family)||typeof name!=="string"||name.trim().length>24||!name.trim()||year!==world.year)throw Error('请检查人物资料')
-  return {name:name.trim(),year,age,family,area:world.id,pos:[...world.nodes.home],day:1,minute:450,
+  return {name:name.trim(),year,age,family,area:world.id,pos:[...world.places.home.curb],day:1,minute:450,
     money:funds(year,560),mood:72,energy:100,mode:'walk',earned:0,bond:30,skill:0,
     visited:[],finished:[],journal:['在采荷安顿下来。'],house:'',yard:false,trips:0,photo:false}
 }
@@ -20,16 +21,19 @@ export function validLife(s,world){
   int(s.day,1)&&int(s.minute,0,1440)&&int(s.money,0)&&int(s.earned,0)&&int(s.mood,0,100)&&
   int(s.energy,0,100)&&int(s.bond,0,100)&&int(s.skill,0)&&int(s.trips,0)&&rides(s).includes(s.mode)&&
   ids(s.visited,2000)&&ids(s.finished,4000)&&Array.isArray(s.journal)&&s.journal.length<=80&&s.journal.every(x=>text(x,500))&&
-  ['','flat','villa','house'].includes(s.house)&&(!s.house||s.age>=18)&&(!s.yard||!!s.house)&&typeof s.yard==='boolean'&&typeof s.photo==='boolean'&&validHomes(s)
+  ['','flat','villa','house'].includes(s.house)&&(!s.house||s.age>=18)&&(!s.yard||!!s.house)&&typeof s.yard==='boolean'&&typeof s.photo==='boolean'&&validHomes(s)&&validVisits(s)
 }
 export function record(s,note){
   s.journal.unshift('第'+s.day+'天 '+clock(s.minute)+'　'+note)
   s.journal.length=Math.min(s.journal.length,80)
 }
 export function reason(s,a) {
+  if(a.round&&a.roundIndex!==(s.rounds?.[a.round]||0))return '本轮已结算'
+  if(a.round&&a.roundIndex>=1e9||a.gain&&s.bag?.[a.gain]>=1e9)return '已达到上限'
   if(s.minute+a.minutes>1350)return '时间不足，先回家休息'
   if(s.money+(a.money||0)<0)return '余额不足'
   if(s.energy+(a.energy||0)<0)return '体力不足，先歇一歇'
+  if(a.use&&!s.bag?.[a.use])return '随身物品不足'
   if(a.story&&s.finished.includes(a.story))return '已经经历过这个故事'
   if((a.buy||a.sell||a.yard)&&s.age<18)return '成年后才能办理'
   if(a.buy&&s.house)return '先出售现有住房'
@@ -45,6 +49,7 @@ export function act(s,a){
   for(const key of ['energy','mood','bond'])s[key]=clamp(s[key]+(a[key]||0),0,100)
   if(a.story)s.finished.push(a.story)
   if(a.job)s.skill++
+  settleVisit(s,a)
   if(a.photo)s.photo=true
   if(a.visit&&!s.visited.includes(a.visit))s.visited.push(a.visit)
   if(a.buy)s.house=a.buy
@@ -55,7 +60,7 @@ export function act(s,a){
 export function sleep(s,world){
   const cost=Math.min(s.money,funds(s.year,s.family==='独自生活'?22:32))
   s.money-=cost;s.day++;s.minute=420;s.energy=100;s.mood=clamp(s.mood+6,0,100)
-  s.pos=[...world.nodes.home];s.mode='walk'
+  s.pos=[...world.places.home.curb];s.mode='walk'
   record(s,'在采荷醒来，昨天的日用开销 ¥'+cost+'。')
 }
 export function choices(s,p){

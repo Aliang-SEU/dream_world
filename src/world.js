@@ -67,6 +67,9 @@ export function makeDistrict(data,year,patches=[]){
       if(door.d>9||Object.values(places).some(q=>q!==p&&q.point&&dist(q.point,door.point)<3.5))throw Error('请另选临街地块 '+p.id)
       p.point=door.point
     }
+    // Keep pathfinding nodes at the junction, but arrive on the pavement.
+    p.curb=p.curb||p.point
+    if(dist(p.curb,p.point)>=3.5||project(p.curb).d>=2.5)throw Error('入口不在临街范围内 '+p.id)
   }
   const stops=data.bus.filter(id=>places[id])
   return {id:data.id,lots:data.lots||[],year,places,nodes,links,edges,project,route,stops}

@@ -21,5 +21,6 @@ export function furnitureAction(s,where,id){
     lamp:{label:'在灯下读书',minutes:30,mood:8,note:'读完一篇杭州旧事，在书里夹了一枚桂花书签。'},
     table:{label:shared?'和家人围桌吃饭':'坐下来好好吃饭',minutes:35,money:shared?-22:-12,energy:28,mood:8,bond:shared?8:0,note:'餐桌上有一碗热腾腾的片儿川。'}
   }
+  if(item.kind==='kitchen'&&s.bag?.veg)return {label:'炒大马弄的时蔬',minutes:25,energy:25,mood:12,bond:shared?5:0,use:'veg',note:'把大马弄带回来的时蔬下锅，厨房里满是蒜香。'}
   return options[item.kind]??null
 }

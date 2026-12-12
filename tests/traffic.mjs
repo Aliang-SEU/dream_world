@@ -1,0 +1,267 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { advanceTrip, createTraffic, streetRoute, travelLane, travelMode } from '../src/traffic.js'
+import { dist, makeDistrict, mix } from '../src/world.js'
+import { createLife, validLife } from '../src/life.js'
+
+const data=JSON.parse(await readFile(new URL('../data/hangzhou/shangcheng/district.json',import.meta.url),'utf8'))
+const world=makeDistrict(data,2026)
+const away=[500,500]
+const near=(v,n,eps=1e-6)=>assert.ok(Math.abs(v-n)<eps,v+' ≠ '+n)
+
+// Keep only the participants under test. Use the real eastbound bus lane
+// on the straight stretch between b and c, away from turning traffic.
+function straight(...kinds){
+  const flow=createTraffic(world,away)
+  const lane=flow.agents.find(a=>a.k==='bus').road
+  const end=lane.stops.find(s=>s.id==='c').at
+  const selected=kinds.map(k=>flow.agents.splice(flow.agents.findIndex(a=>a.k===k),1)[0])
+  assert.deepEqual(selected.map(a=>a.k),kinds)
+  flow.agents.splice(0,flow.agents.length,...selected)
+  function put(a,d,road=lane){
+    const s=road.stops.find(j=>j.id==='c').at-d
+    Object.assign(a,{road,s,p:road.at(s),v:a.speed,angle:Math.PI/2})
+  }
+  return {flow,put,agents:selected,obstacle:lane.at(end-3)}
+}
+
+test('初始车辆和行人避开玩家，所有闭环都沿可通车的街道通行',()=>{
+  const origin=world.nodes.home
+  const {agents}=createTraffic(world,origin)
+  assert.deepEqual(new Set(agents.map(a=>a.k)),new Set(['car','bus','walk','bike']))
+  for(const [i,a] of agents.entries()){
+    assert.ok(dist(origin,a.p)>4)
+    assert.ok(agents.slice(0,i).every(b=>dist(a.p,b.p)>3.5))
+    const road=a.road
+    assert.ok(road.length>0)
+    near(dist(road.at(0),road.at(road.length)),0)
+    near(dist(road.at(-.1),road.at(road.length-.1)),0)
+    for(const [j,stop] of road.stops.entries()){
+      const next=road.stops[(j+1)%road.stops.length]
+      assert.ok(world.links[stop.id].some(([id,,path])=>id===next.id&&!path))
+    }
+    for(let s=0;s<road.length;s+=.25){
+      const p=road.at(s)
+      assert.ok(p.every(Number.isFinite))
+      assert.ok(world.project(p,true).d<2.5,a.id+' 越出路网 '+p)
+    }
+  }
+})
+
+test('闭环接缝与转弯处连续，不瞬移、不在路口突然转向',()=>{
+  const {agents}=createTraffic(world,away)
+  for(const {road} of agents){
+    assert.ok(road.stops.some(stop=>stop.turn))
+    const delta=.035
+    for(let s=0;s<road.length;s+=delta){
+      const [a,b,c]=[s-delta,s,s+delta].map(road.at)
+      const ab=dist(a,b),bc=dist(b,c)
+      assert.ok(ab>delta*.96&&ab<=delta+1e-8)
+      const cosine=((b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1]))/(ab*bc)
+      assert.ok(cosine>Math.cos(Math.PI/7),'急转弯 '+b)
+    }
+  }
+})
+
+for(const k of ['car','bus','bike'])test(k+' 会减速、刹停、保持车距并在玩家走开后恢复',()=>{
+  const {flow,put,agents:[a],obstacle}=straight(k)
+  put(a,10)
+  let braking=false
+  for(let i=0;i<60;i++){
+    flow.update(.1,obstacle)
+    if(a.brake&&a.v>.1&&a.v<a.speed-.1)braking=true
+    assert.ok(a.p[0]+a.half+.32<obstacle[0],k+' 侵犯玩家位置')
+  }
+  assert.ok(braking)
+  assert.ok(a.brake)
+  near(a.v,0)
+  const stopped=[...a.p],phase=a.phase
+  for(let i=0;i<25;i++)flow.update(.1,obstacle)
+  near(dist(a.p,stopped),0);near(a.phase,phase)
+  for(let i=0;i<45;i++)flow.update(.1,away)
+  assert.ok(a.p[0]>obstacle[0]+2&&a.v>1&&a.phase>phase)
+})
+
+test('跟车先排队再依次放行，不追尾也不穿透前车',()=>{
+  const {flow,put,agents:[first,last],obstacle}=straight('car','car')
+  put(first,10);put(last,16)
+  let queued=false
+  for(let i=0;i<145;i++){
+    flow.update(.1,i<70?obstacle:away)
+    if(last.reason==='queue')queued=true
+    assert.ok(first.p[0]-last.p[0]>first.half+last.half)
+    if(i===69){
+      near(first.v,0);near(last.v,0)
+      assert.ok(first.brake&&last.brake)
+    }
+  }
+  assert.ok(queued)
+  assert.ok(last.p[0]>obstacle[0])
+})
+
+test('非玩家行人停在车道中时车辆也会等待，行人继续前进后车辆才跟上',()=>{
+  const {flow,put,agents:[car,person]}=straight('car','walk')
+  put(car,10);put(person,3)
+  const pace=person.speed
+  person.v=person.speed=0
+  for(let i=0;i<35;i++)flow.update(.1,away)
+  near(car.v,0)
+  assert.ok(car.brake)
+  const stopped=car.p[0]
+  person.speed=pace
+  for(let i=0;i<30;i++){
+    flow.update(.1,away)
+    assert.ok(person.p[0]-car.p[0]>car.half+person.half)
+  }
+  assert.ok(car.p[0]>stopped+1)
+})
+
+test('人行道相遇时，行人向空的一侧让路，经过后回到原轨迹',()=>{
+  for(const side of [-1,1]){
+    const {flow,put,agents:[person]}=straight('walk')
+    put(person,5,person.road)
+    const target=[person.p[0]+2,person.p[1]+side*.4]
+    let moved=false
+    for(let i=0;i<42;i++){
+      flow.update(.1,target)
+      if(side*person.side<-.1)moved=true
+      assert.ok(dist(person.p,target)>person.width+.32)
+      assert.ok(world.project(person.p,true).d<2.5)
+    }
+    assert.ok(moved)
+    assert.ok(person.p[0]>target[0]+1)
+    near(person.side,0,.01)
+  }
+})
+
+test('无玩家干扰时，连续两分钟每位交通参与者都能持续取得进展',()=>{
+  const flow=createTraffic(world,away)
+  const previous=new Map(flow.agents.map(a=>[a,0]))
+  for(let window=0;window<4;window++){
+    for(let i=0;i<300;i++)flow.update(.1,away)
+    for(const a of flow.agents){
+      const advanced=a.travelled-previous.get(a)
+      assert.ok(advanced>1,'第 '+(window+1)+' 个 30 秒，'+a.k+' #'+a.id+' 停在 '+a.node.id+'，'+a.reason+'，前进 '+advanced)
+      previous.set(a,a.travelled)
+    }
+  }
+})
+
+test('玩家在东西南北四向均靠右，步行、骑行和公交分道，窄道收窄',()=>{
+  const modes=['walk','bike','ebike','bus']
+  function lateral(from,to,mode){
+    const a=world.nodes[from],b=world.nodes[to]
+    const points=travelLane(world,[a,a,b,b],mode)
+    assert.deepEqual(points[0],a);assert.deepEqual(points.at(-1),b)
+    assert.ok(points.length>2)
+    const p=points[1]
+    return ((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))/dist(a,b)
+  }
+  for(const [a,b] of [['c','d'],['d','c'],['d','home'],['home','d']]){
+    const [walk,bike,ebike,bus]=modes.map(k=>lateral(a,b,k))
+    assert.ok(walk>bike&&walk>ebike&&bike>bus&&ebike>bus&&bus>0)
+  }
+  assert.ok(lateral('s','r','walk')<lateral('d','home','walk'))
+  assert.deepEqual(travelLane(world,[[1,2],[3,4],[6,7]],'boat'),[[1,2],[3,4],[6,7]])
+})
+
+test('全路网所有玩家路线保留起终点，中途每段均满足旧存档离路距离限制',()=>{
+  const s=createLife({name:'小林',age:26,family:'独自生活',year:2026},world)
+  for(const mode of ['walk','bike','ebike','bus']){
+    const bus=mode==='bus'
+    const ids=bus?world.stops:Object.keys(world.nodes)
+    for(const i of ids)for(const j of ids){
+      const a=world.nodes[i],b=world.nodes[j]
+      const raw=world.route(a,b,bus)
+      const lane=travelLane(world,raw,mode)
+      near(dist(lane[0],a),0)
+      near(dist(lane.at(-1),b),0)
+      for(const [n,p] of lane.entries()){
+        assert.ok(world.project(p,bus).d<2.5)
+        if(!n)continue
+        assert.ok(dist(lane[n-1],p)>.0001)
+        const midpoint=mix(lane[n-1],p,.5)
+        assert.ok(world.project(midpoint,bus).d<2.5)
+      }
+      s.pos=lane[Math.floor(lane.length/2)]
+      s.mode=bus?'walk':mode
+      assert.ok(validLife(s,world),mode+' '+i+' → '+j)
+    }
+  }
+})
+
+test('公交驶过新居路口中心后先清空路口，迎面等候的左转汽车随后通行',()=>{
+  const flow=createTraffic(world,away)
+  const approaches=(a,kind,prev)=>a.k===kind&&a.road.stops.some((stop,i,stops)=>
+    stop.id==='plot'&&stops.at(i-1).id===prev)
+  const bus=flow.agents.find(a=>approaches(a,'bus','d'))
+  const car=flow.agents.find(a=>approaches(a,'car','h'))
+  assert.ok(bus&&car)
+  flow.agents.splice(0,flow.agents.length,bus,car)
+  for(const [a,angle,d] of [[bus,Math.PI/2,5],[car,Math.PI,6]]){
+    const s=a.road.stops.find(j=>j.id==='plot').at-d
+    Object.assign(a,{angle,s,p:a.road.at(s),v:a.speed})
+  }
+  let waited=false
+  for(let frame=0;frame<75;frame++){
+    flow.update(.1,away)
+    if(car.v<.04&&car.brake&&bus.travelled<6)waited=true
+    assert.ok(dist(bus.p,car.p)>bus.width+car.width)
+  }
+  assert.ok(waited)
+  assert.ok(bus.travelled>10&&car.travelled>10,'路口双方持续互等')
+})
+
+test('手动迎向车辆和行人不能穿过，反向离开不受阻',()=>{
+  for(const kind of ['walk','car','bus','bike']){
+    const {flow,put,agents:[b]}=straight(kind)
+    put(b,8)
+    for(const mode of ['walk','bike','ebike']){
+      const p=[b.p[0]+3,b.p[1]],q=[b.p[0]-4,b.p[1]]
+      const stopped=flow.move(p,q,7,mode,false)
+      assert.ok(stopped[0]-b.p[0]>=b.half+.29)
+      assert.deepEqual(flow.move(stopped,p,7,mode,false),p)
+    }
+  }
+})
+
+test('玩家横穿时提前让行，等待期间没有越过行人，过街后恢复',()=>{
+  const {flow,put,agents:[car],obstacle}=straight('car')
+  put(car,8)
+  let yielded=false
+  for(let i=0;i<140;i++){
+    const p=[obstacle[0],obstacle[1]-2.4+i*.075]
+    flow.update(1/30,p)
+    if(car.brake&&p[1]<obstacle[1]-.98)yielded=true
+    if(Math.abs(p[1]-obstacle[1])<.8)assert.ok(car.p[0]+car.half<p[0])
+  }
+  assert.ok(yielded)
+  assert.ok(car.p[0]>obstacle[0]+3)
+})
+
+test('自动出行绕开慢车和行人，凤山转弯、公交进站和斜街绕行可到达',()=>{
+  const modes={walk:['步行',6.8],bike:['单车',12.5],ebike:['电瓶车',17.5],bus:['公交',20]}
+  for(const dt of [.04,.083,.12]){
+    for(const [source,dest,mode] of [
+      ['home','in77','bus'],['home','in77','bike'],['home','hefang','walk'],
+      ['home','wushan','bike'],['in77','home','bus'],['fengshan','hubin','walk'],
+      ['hefang','station','bike'],['plot','hefang','ebike'],['theatre','damanong','walk']
+    ]){
+      const start=world.places[source].curb,end=world.places[dest]
+      const flow=createTraffic(world,start)
+      const raw=world.route(start,end.point,mode==='bus')
+      const trip={mode,point:start,path:streetRoute(world,raw,mode,start,end)}
+      const label=source+' → '+dest+' '+mode+' @ '+dt
+      for(let t=0;trip.path.length&&t<35;t+=dt){
+        const before=trip.point
+        advanceTrip(trip,flow.move,dt,modes)
+        flow.update(dt,trip.point,travelMode(trip))
+        assert.ok(world.project(trip.point).d<2.5,label)
+        assert.ok(dist(before,trip.point)<=modes[mode][1]*dt+.02,label)
+        for(const a of flow.agents)assert.ok(dist(a.p,trip.point)>.53,label+' '+a.k)
+      }
+      assert.deepEqual(trip.point,end.curb,label)
+    }
+  }
+})

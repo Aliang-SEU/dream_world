@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { ids as places } from './district.mjs';
 import { parseStory, parsePack } from '../src/contributions.js';
 
 const source = await readFile(new URL('../examples/umbrella.json', import.meta.url), 'utf8');
 const sample = JSON.parse(source);
-const places = new Set('home hefang damanong hubin in77 wushan hutang station fengshan theatre sun market plot'.split(' '));
+
 const story = patch => ({ ...sample, ...patch });
 const choice = patch => story({ choices: [{ ...sample.choices[0], ...patch }, sample.choices[1]] });
 const parse = value => parseStory(JSON.stringify(value), places);

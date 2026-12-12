@@ -1,3 +1,5 @@
+import {halls} from './cities/halls.js'
+import {terraces} from './cities/terraces.js'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
@@ -45,7 +47,7 @@ class SetBuilder {
     if (typeof document !== 'undefined') {
       this.canvas = document.createElement('canvas')
       this.canvas.width = 2048
-      this.canvas.height = kind === 'theatre' || kind === 'in77' ? 1024 : 512
+      this.canvas.height = 1024
       this.ctx = this.canvas.getContext('2d')
     }
   }
@@ -882,27 +884,29 @@ function shopping(b) {
   plant(b, 5.842, 0, -0.279, 1.109, cream)
 }
 
+
+const furniture={
+  hefang:[['伞架',-4.8,2,1.35],['彩绘纸伞',0,1.81,-1.32],['颜料碗',2.64,1.79,-.8]],
+  hutang:[['百子柜',-4,2.84,-2.03],['寻字',0,1.85,-.95],['茶盏',4,1.34,.42]],
+  in77:[['搭配橱窗',-3.55,2.85,-1.8],['扶梯',1.06,1.6,-.53],['礼品架',5.5,2.28,2.53]],
+  theatre:[['左侧观众席',-4.9,1.73,1.65],['弹钢琴',-.88,2.31,-1.15],['舞台灯',4.11,3.23,-2.12]]
+}
 export function interior(kind, year = 2026) {
-  const b = new SetBuilder(kind)
-  room(b, kind)
-  switch (kind) {
-    case 'home':
-      home(b, year)
-      break
-    case 'hefang':
-      hefang(b)
-      break
-    case 'hutang':
-      pharmacy(b)
-      break
-    case 'theatre':
-      theatre(b)
-      break
-    case 'in77':
-      shopping(b)
-      break
-    default:
-      throw new RangeError('Unknown interior: ' + kind)
+  const b=new SetBuilder(kind)
+  const outdoor=['hubin','wushan','fengshan','sun'].includes(kind)
+  let spots=[]
+  if(outdoor)spots=terraces(b,kind)
+  else{
+    room(b,kind)
+    if(kind==='home')home(b,year)
+    else if(furniture[kind]){
+      ;({hefang,hutang:pharmacy,theatre,in77:shopping})[kind](b)
+      spots=furniture[kind].map(([label,x,y,z])=>({label,x,y,z}))
+      if(kind==='in77')spots=[spots[1],spots[0],spots[2]]
+    }else spots=halls(b,kind)
   }
-  return b.done(kind)
+  const group=b.done(kind)
+  group.userData.spots=spots
+  group.userData.outdoor=outdoor
+  return group
 }

@@ -1,3 +1,5 @@
+import {rooms,outing,play,mementos} from './cities/visits.js'
+import {streetRoute,advanceTrip,travelMode} from './traffic.js'
 import {album,picture,photosByKind} from './photos.js'
 import {icon as I,esc as E} from './icons.js'
 import {createLocalStore} from './local.js'
@@ -16,7 +18,11 @@ const pill=(id,svg,title)=>btn(id,svg,title,'pill','aria-label="'+title+'"')
 const entry=(id,svg,label,note='',tail='next',attr='')=>'<button class="entry" data-do="'+id+'" '+attr+'>'+I(svg)+'<span class="grow"><b>'+E(label)+'</b>'+(note?'<small>'+E(note)+'</small>':'')+'</span>'+(tail?I(tail):'')+'</button>'
 const price=n=>(n>=0?'+':'−')+'¥'+Math.abs(n)
 const modes={walk:['步行',6.8],bike:['单车',12.5],ebike:['电瓶车',17.5],bus:['公交',20],boat:['游船',8]}
-const roomNames={...homeNames,hefang:'河坊街伞铺',hutang:'胡庆余堂药堂',theatre:'大剧院观众厅',in77:'in77 中庭'}
+const roomNames={...homeNames,...rooms}
+let approaching=null,venue=null
+const spotLayer=document.createElement('div')
+spotLayer.id='spots'
+document.body.append(spotLayer)
 const stay='日常开销会在次日清晨结算。'
 let editing=false,residence=null
 let view,district,years,ids,builtin,custom=[],store,world,s,front=true,family=familyOptions[0],year=2026
@@ -38,7 +44,7 @@ function modal(title,content,id='info'){
   hud.classList.toggle('previewing',id==='detail')
   shade.dataset.menu=id
   keys={};joy=[0,0];resetStick()
-  menu=id;shade.hidden=false
+  approaching=null;menu=id;shade.hidden=false
   panel.innerHTML='<div class="head"><h2>'+E(title)+'</h2>'+round('close','close','关闭')+'</div>'+content
   panel.setAttribute('aria-label',title);panel.scrollTop=0
 }
@@ -129,7 +135,7 @@ function families(){
   $('.family').innerHTML=familyOptions.map((f,i)=>btn('family:'+i,f===family?'check':'',f,f===family?'chosen':'option',(ageOK(age,f)?'':'disabled')+' aria-pressed="'+(family===f)+'"')).join('')
 }
 function start(newS){
-  close();view.enter(null);room='';residence=null;trip=null;overview=false;angle=0;zoom=1;front=false;dirty=false;s=newS
+  close();view.enter(null);room='';venue=null;approaching=null;residence=null;trip=null;overview=false;angle=0;zoom=1;front=false;dirty=false;s=newS
   view.line(s.pos,[]);world=district(s.year);view.load(world,s);setPins();snap=true
   document.body.className='playing';hud.className='';drawHUD();remember()
   toast(store.persistent?'点地点出发，或用方向键、摇杆自由走动':'本机存储受限，结束前请导出存档',3300)
@@ -141,6 +147,7 @@ function status(){
 }
 function drawHUD(){
   if(front)return
+  buildSpots()
   hud.innerHTML='<button id="numbers" class="status" data-do="journal" title="人生手记"></button>'+
     '<div class="top">'+pill('design','design','装修')+pill('saves','save','存档')+round('help','help','帮助')+round('menu','menu','选项')+'</div>'+
     (room?'<div class="mode">'+btn('leave','back','出门','on')+'</div>':'<div class="mode">'+rides(s).map(k=>btn('ride:'+k,k,modes[k][0],s.mode===k?'on':'')).join('')+btn('bus','bus','公交','')+'</div>')+
@@ -148,15 +155,95 @@ function drawHUD(){
     (room?'':'<div class="zoom">'+round('zoomIn','plus','放大')+round('overview',overview?'target':'eye',overview?'跟随人物':'全区俯瞰')+round('zoomOut','minus','缩小')+'</div>')
   status();currentTitle='';floater()
 }
+function buildSpots(){
+  spotLayer.replaceChildren()
+  spotLayer._layout=''
+  if(!room||residence||!venue||!rooms[room])return
+  const n=s.rounds?.[room]||0
+  spotLayer.innerHTML=view.spots.map((pt,i)=>{
+    const task=outing(s,venue,i)
+    const cost=task.money?' '+price(task.money):''
+    const label='<kbd>'+(i+1)+'</kbd>'+E(task.label)+(cost?'<em>'+E(cost)+'</em>':'')+'<i aria-hidden="true"></i>'
+    return btn('spot:'+i,'',label,'touchpoint'+(i===1?' focal':''),
+      'aria-keyshortcuts="'+(i+1)+'" aria-label="'+E(pt.label+' · '+task.label+cost)+'" title="'+E(pt.label)+'"')
+  }).join('')+'<div class="place-caption">'+E(roomNames[room])+'<small>'+(n?'已完成 '+n+' 回':'点物件走近')+'</small></div>'
+}
+function projectSpots(){
+  const hide=!room||!!residence||!!menu||editing||!photoLayer.hidden||front
+  if(spotLayer.hidden!==hide)spotLayer.hidden=hide
+  if(spotLayer.hidden||!spotLayer.children.length)return
+  for(const [i,pt] of view.spots.entries()){
+    spotLayer.children[i].classList.toggle('near',Math.abs(inside[0]-pt.x)<1.05&&inside[1]<1.8)
+  }
+  // The venue camera is fixed. Reflow once per viewport, reading all button
+  // sizes together before writing any coordinates. Store order can differ
+  // from screen order (the in77 window is to the left of the escalator).
+  const size=innerWidth+'x'+innerHeight
+  if(spotLayer._layout===size)return
+  spotLayer._layout=size
+  const gap=innerWidth<500?7:11
+  const labels=view.spots.map((pt,i)=>{
+    const el=spotLayer.children[i],w=el.offsetWidth,h=el.offsetHeight
+    const [x,y]=view.screen(pt.x,pt.y,pt.z)
+    return {el,x,y,w,h,left:x-w/2,bottom:y-(innerHeight<500?12:19)}
+  }).sort((a,b)=>a.x-b.x)
+  let edge=gap
+  for(const p of labels){
+    p.left=Math.max(edge,p.left)
+    edge=p.left+p.w+gap
+  }
+  edge=innerWidth-gap
+  for(let i=labels.length-1;i>=0;i--){
+    const p=labels[i]
+    p.left=Math.max(gap,Math.min(edge-p.w,p.left))
+    edge=p.left-gap
+    for(const q of labels.slice(i+1)){
+      if(p.left+p.w+gap>q.left+.01)p.bottom=Math.min(p.bottom,q.bottom-q.h-gap)
+    }
+  }
+  for(const {el,x,y,w,left,bottom} of labels){
+    const dx=x-left-w/2,dy=y-bottom
+    el.style.left=left+'px'
+    el.style.top=bottom+'px'
+    el.style.setProperty('--stem',Math.hypot(dx,dy)+'px')
+    el.style.setProperty('--turn',Math.atan2(-dx,dy)+'rad')
+  }
+}
+function approach(index){
+  const pt=view.spots[index]
+  if(!pt||menu||!room||!venue||editing)return
+  const task=outing(s,venue,index)
+  const problem=reason(s,task)
+  if(problem)return toast(problem)
+  approaching={index,goal:[clamp(pt.x,-3.94,3.94),clamp(pt.z+1.55,.5,2.15)]}
+  keys={};resetStick();currentTitle=''
+}
+async function atSpot(index){
+  const task=outing(s,venue,index)
+  if(reason(s,task))return toast(reason(s,task))
+  const complete=()=>{
+    editing=false
+    if(task.sail){leave();execute(task);return}
+    act(s,task)
+    if(!task.round)checkAudio(task.label)
+    remember();drawHUD()
+    toast(task.note+(task.money?'　'+price(task.money):'')+'　'+task.minutes+' 分钟',4200)
+  }
+  if(index!==1)return complete()
+  editing=true;keys={};resetStick()
+  try{await play(room,s.rounds?.[room]||0,complete,()=>{editing=false;drawHUD()})}
+  catch(e){editing=false;console.error(e);toast('场景加载失败，请重试')}
+}
 function floater(){
   if(front)return
-  const near=nearby(),hint='<div class="hint">'+(residence?'点家具使用　·　WASD 移动　·　Esc 出门':'WASD 移动　·　E 互动　·　M 地图　·　滚轮缩放')+'</div>'
+  const near=nearby(),hint='<div class="hint">'+(room&&!residence?'点物件走近　·　1 / 2 / 3 体验　·　Esc 出门':residence?'点家具使用　·　WASD 移动　·　Esc 出门':'WASD 移动　·　E 互动　·　M 地图　·　滚轮缩放')+'</div>'
   const label=trip?(trip.mode==='boat'?'西湖游船':(trip.mode==='bus'?'乘车前往':'前往')+' · '+(trip.place?.name||'路口')):room?roomNames[room]:near?.name||''
   const t=[label,!!room,!!trip,overview,s.minute>=1290].join(',')
   if(t===currentTitle)return;currentTitle=t
-  float.innerHTML=(trip?btn('stop','close',label+'　停止','action'):room?btn('interact','star',label+' · 互动','action hot'):near?btn('interact',near.room?'enter':'pin',label+' · '+(near.room?'进门':'看看'),'action hot'):btn('guide','sign','想去哪里？','action'))+hint
+  float.innerHTML=(trip?btn('stop','close',label+'　停止','action'):room?btn('interact','star',label+(residence?' · 互动':' · 更多'),'action hot'):near?btn('interact',near.room?'enter':'pin',label+' · '+(near.room?'进门':'看看'),'action hot'):btn('guide','sign','想去哪里？','action'))+hint
 }
 function updatePins(){
+  projectSpots()
   pins.hidden=front||!!room||!!peek
   if(pins.hidden)return
   const rects=[]
@@ -280,25 +367,27 @@ async function goInside(p){
     const kind=p.id==='plot'?'plot':p.room
     const design=kind==='home'||kind==='plot'?designFor(s,kind):null
     if(!await view.enter(kind,design))return
-    residence=design;room=kind;inside=design?entryPosition(design):[0,2.3]
+    approaching=null;venue=p;residence=design;room=kind;inside=design?entryPosition(design):[0,2.3]
     angle=design?Math.PI:0;snap=true;overview=false;drawHUD()
-    toast('已进入'+roomNames[room]+(design?'，点家具体验生活':'，点下方按钮互动'))
+    if(!design)$('#toast').hidden=true
+    if(design)toast('已进入'+roomNames[room]+'，点家具体验生活')
   }catch(e){console.error(e);toast('室内加载失败，稍后再试')}
   finally{loadingRoom=false}
 }
 function leave(){
   if(!room&&!loadingRoom)return
-  room='';residence=null;view.enter(null);angle=0;snap=true;close();drawHUD()
+  room='';venue=null;approaching=null;residence=null;view.enter(null);angle=0;snap=true;close();drawHUD()
 }
 function travel(path,place,mode=s.mode,interact=true){
   leave();close();overview=false
+  path=streetRoute(world,path,mode,s.pos,place)
   trip={path:[...path],place,mode,interact,point:[...s.pos]}
   view.line(s.pos,path);drawHUD()
 }
 function go(p){travel(world.route(s.pos,p.point),p)}
 function stopTrip(){
   if(!trip)return
-  if(trip.mode==='boat')s.pos=[...world.nodes.hubin]
+  if(trip.mode==='boat')s.pos=[...world.places.hubin.curb]
   trip=null;view.line(s.pos,[]);dirty=true;drawHUD()
 }
 function bus(){
@@ -319,7 +408,9 @@ function board(p){
 }
 function journal(){
   const goals=[[s.earned>0,'靠自己挣到第一笔钱'],[s.trips>0,'坐一次公交'],[s.photo,'在湖滨重拍老相片'],[s.visited.length>=4,'记住四处风景'],[!!s.house,'拥有自己的房子'],[!!(s.homes?.home||s.homes?.plot),'亲手布置一个家']]
-  modal('人生手记','<p>'+E(s.name)+' · '+s.age+' 岁 · '+E(s.family)+'<br>杭州上城　第 '+s.day+' 天　'+clock(s.minute)+'</p><div class="stats"><b>收入 ¥'+s.earned+'</b><b>熟练度 '+s.skill+'</b><b>亲友关系 '+s.bond+'</b></div><h3>最近的心愿</h3>'+goals.map(([done,title])=>'<p style="margin:5px 0">'+I(done?'check':'star')+'　'+title+'</p>').join('')+'<h3>我的日子</h3>'+s.journal.map(n=>'<p class="quote">'+E(n)+'</p>').join(''),'journal')
+  const keeps=Object.entries(mementos).filter(([k])=>s.bag?.[k]).map(([k,label])=>label+' × '+s.bag[k])
+  const done=Object.entries(s.rounds||{}).map(([k,n])=>rooms[k]+'　'+n+' 回')
+  modal('人生手记','<p>'+E(s.name)+' · '+s.age+' 岁 · '+E(s.family)+'<br>杭州上城　第 '+s.day+' 天　'+clock(s.minute)+'</p><div class="stats"><b>收入 ¥'+s.earned+'</b><b>熟练度 '+s.skill+'</b><b>亲友关系 '+s.bond+'</b></div>'+(keeps.length?'<h3>随身物品</h3><p>'+keeps.join('　')+'</p>':'')+(done.length?'<h3>街巷足迹</h3><p>'+done.join('<br>')+'</p>':'')+'<h3>最近的心愿</h3>'+goals.map(([done,title])=>'<p style="margin:5px 0">'+I(done?'check':'star')+'　'+title+'</p>').join('')+'<h3>我的日子</h3>'+s.journal.map(n=>'<p class="quote">'+E(n)+'</p>').join(''),'journal')
 }
 function saves(){
   modal('本地存档','<p class="note">'+(store.persistent?'本机自动保存。换浏览器、移动文件或清除数据前请导出备份。':'当前只能保留本次会话的进度，请务必先导出备份。')+'</p>'+
@@ -353,7 +444,7 @@ function saveCustom(next){
   custom=next;workshop()
 }
 function help(){
-  modal('在上城过一天','<h3>出门</h3><p>点地标，或者在「地点」里挑选目的地，人物会沿路前往。也能用 WASD、方向键或左侧摇杆移动，点击路面走到那里。拖动画面环视，滚轮或右侧按钮调远近。</p><h3>走进建筑</h3><p>来到入口，点屏幕下方提示或按 E 进门，再按一次与场景互动。打开地图按 M，关闭面板或出门按 Esc。</p><h3>装修你的家</h3><p>点右上角的户型图标，或进家门后点互动。首次选户型免费。点房间铺地板、刷墙，拖动家具，或选中后按方向键微调、按 R 旋转。确认装修后才结算。采荷和新居分别保存。进门后可以点床小睡、点书桌接活。</p><h3>生活由你安排</h3><p>在「赚钱」里找活干，去「新居地块」买房或建房。工作越多报酬越高。去湖滨码头拍照、坐船，或者在河坊街修一把伞。最迟 22:30 回家休息，散步不扣时间。</p><p>12 岁起可骑单车，16 岁起可骑电瓶车。未成年人可以写观察手记拿零用钱。角色的钱、家庭与故事只存在本机。</p><p class="note">地图压缩了实际距离。部分建筑开放室内。人物、票价、收入和交易均为游戏设定。</p>'+btn('close','check','知道了','primary'),'help')
+  modal('在上城过一天','<h3>出门</h3><p>点地标，或者在「地点」里挑选目的地，人物会沿路前往。也能用 WASD、方向键或左侧摇杆移动，点击路面走到那里。拖动画面环视，滚轮或右侧按钮调远近。</p><h3>走进建筑</h3><p>来到入口，点屏幕下方提示或按 E 进门，进门后点场景中的物件，或按 1、2、3 走近互动。金色标记是可反复体验的手作或游览，完成后会写入手记。试着在四季青缝衣，带上绸料去河坊街画伞，再去 in77 布置橱窗。再按 E 可看故事和其他活动。打开地图按 M，关闭面板或出门按 Esc。</p><h3>装修你的家</h3><p>点右上角的户型图标，或进家门后点互动。首次选户型免费。点房间铺地板、刷墙，拖动家具，或选中后按方向键微调、按 R 旋转。确认装修后才结算。采荷和新居分别保存。进门后可以点床小睡、点书桌接活。</p><h3>生活由你安排</h3><p>在「赚钱」里找活干，去「新居地块」买房或建房。工作越多报酬越高。去湖滨码头拍照、坐船，或者在河坊街修一把伞。最迟 22:30 回家休息，散步不扣时间。</p><p>12 岁起可骑单车，16 岁起可骑电瓶车。未成年人可以写观察手记拿零用钱。角色的钱、家庭与故事只存在本机。</p><p class="note">地图压缩了实际距离。特色地点有室内或露天近景。人物、票价、收入和交易均为游戏设定。</p>'+btn('close','check','知道了','primary'),'help')
 }
 async function command(code){
   const [id,v]=code.split(':')
@@ -426,6 +517,7 @@ async function command(code){
     else{overview=false;zoom=clamp(zoom*(id==='zoomIn'?.77:1.29),.44,1.95);drawHUD()}
     return
   }
+  if(id==='spot')return approach(+v)
   if(id==='work')return mapList('work')
   if(id==='journal')return journal()
   if(id==='ride'){
@@ -440,7 +532,7 @@ async function command(code){
   }
   if(id==='leave')return leave()
   if(id==='interact'||id==='again'){
-    const p=residence?placesById(room):nearby()
+    const p=venue||nearby()
     if(!p)return mapList()
     if(!room&&p.room)return goInside(p)
     return placeActions(p)
@@ -491,6 +583,7 @@ window.onkeydown=e=>{
   if(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown'].includes(k)){
     e.preventDefault();keys[k]=true;stopTrip()
   }
+  if(room&&!residence&&['1','2','3'].includes(k))approach(+k-1)
   if(k==='e')command('interact')
   if(k==='m')command('guide')
   if(k==='b')command('bus')
@@ -522,7 +615,12 @@ canvas.onclick=e=>{
     if(!useFurniture(view.homeItem(e.clientX,e.clientY)))inside=walkTo(residence,inside,dest)
     return
   }
-  if(room){inside=[clamp(dest[0],-4,4),clamp(dest[1],.2,3)];return}
+  if(room){
+    const i=view.spots.findIndex(pt=>dist(view.screen(pt.x,pt.y,pt.z),[e.clientX,e.clientY])<Math.max(29,innerWidth*.046))
+    if(i>=0)return approach(i)
+    approaching={index:-1,goal:[clamp(dest[0],-4,4),clamp(dest[1],.2,3)]}
+    return
+  }
   const building=points().find(p=>dist(dest,p.at)<4.3)
   if(building){command('place:'+building.id);return}
   const proj=world.project(dest)
@@ -539,6 +637,7 @@ function advance(dt){
   const x=(keys.a||keys.arrowleft?-1:0)+(keys.d||keys.arrowright?1:0)+joy[0]
   const z=(keys.w||keys.arrowup?-1:0)+(keys.s||keys.arrowdown?1:0)+joy[1]
   if(Math.hypot(x,z)>.14){
+    approaching=null
     if(trip)stopTrip()
     const v=dt*(room?3.1:modes[s.mode][1])/Math.max(1,Math.hypot(x,z)),a=room?0:cameraAngle
     const dx=v*(x*Math.cos(a)+z*Math.sin(a)),dz=v*(z*Math.cos(a)-x*Math.sin(a))
@@ -547,21 +646,27 @@ function advance(dt){
     else if(room)inside=[clamp(inside[0]+dx,-4,4),clamp(inside[1]+dz,.2,3)]
     else{
       const p=[s.pos[0]+dx,s.pos[1]+dz],q=world.project(p)
-      s.pos=q.d>1.62?mix(q.point,p,1.62/q.d):p
-      dirty=true
+      const dest=q.d>2.1?mix(q.point,p,2.1/q.d):p
+      const next=view.move(s.pos,dest,Math.hypot(dx,dz),s.mode,false)
+      if(dist(s.pos,next)<.001)return false
+      s.pos=next;dirty=true
     }
     return true
   }
-  if(!trip)return false
-  let step=modes[trip.mode][1]*dt
-  while(step>0&&trip.path.length){
-    const p=trip.path[0],r=trip.point,d=dist(r,p)
-    if(d>.01)angle=Math.atan2(p[0]-r[0],p[1]-r[1])
-    if(step>=d){trip.point=[...p];trip.path.shift();step-=d}
-    else{trip.point=mix(r,p,step/d);step=0}
-    if(trip.mode!=='boat')s.pos=[...trip.point]
-    dirty=true
+  if(room&&approaching){
+    const {goal,index}=approaching
+    const d=dist(inside,goal)
+    angle=Math.atan2(goal[0]-inside[0],goal[1]-inside[1])
+    if(d<=dt*3.45+.01){
+      inside=goal;approaching=null;angle=Math.PI
+      if(index>=0)atSpot(index)
+    }else inside=mix(inside,goal,dt*3.45/d)
+    return true
   }
+  if(!trip)return false
+  const {moving,heading}=advanceTrip(trip,view.move,dt,modes)
+  if(heading!==undefined)angle=heading
+  if(trip.mode!=='boat'&&moving){s.pos=[...trip.point];dirty=true}
   if(!trip.path.length){
     const {place,interact}=trip
     stopTrip();remember()
@@ -570,7 +675,7 @@ function advance(dt){
       else toast('到了，'+place.name)
     }
   }
-  return true
+  return moving
 }
 let prev=0
 function frame(ms){
@@ -582,7 +687,7 @@ function frame(ms){
     const l=planFor(residence)
     const span=Math.max(l.width*1.14,ratio*(l.depth+3.1)*1.23)
     view.focus([l.width/2,l.depth/2+.12],span,true,0,1.01,dt)
-  }else if(room)view.focus([0,0],Math.max(17.8,ratio*13.5),true,0,.57,dt)
+  }else if(room)view.focus([0,0],Math.max(15.9,ratio*12.2),true,0,.53,dt)
   else if(peek){
     const size=isSmall()?27:Math.max(26,ratio*19)
     view.focus([peek.at[0]+(isSmall()?0:size*.15),peek.at[1]+(isSmall()?size*.33:-2)],size,snap,-.24,.535,dt)
@@ -594,7 +699,7 @@ function frame(ms){
     view.focus(pos,width,snap,cameraAngle,cameraPitch,dt)
   }
   snap=false
-  view.draw(ms/1000,s,room?'walk':trip?.mode||s.mode,pos,angle,moving,front,!!peek)
+  view.draw(ms/1000,s,room?'walk':trip?travelMode(trip):s.mode,pos,angle,moving,front,!!peek)
   updatePins();floater()
   if(dirty&&ms-lastSave>1800)remember()
   requestAnimationFrame(frame)

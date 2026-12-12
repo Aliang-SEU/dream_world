@@ -18,7 +18,7 @@ const red = 0xae3225,
   yellow = 0xc79545,
   jade = 0x406c6a,
   chrome = 0xafb9b5
-const material = new THREE.MeshLambertMaterial({ vertexColors: true })
+const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness:.76 })
 const cache = new Map()
 const unit = new THREE.BoxGeometry(),
   ball = new THREE.SphereGeometry(1, 12, 9)
@@ -105,14 +105,10 @@ const HIP = 1.325,
 const pedalY = 0.481,
   pedalZ = 0.044,
   crank = 0.223
-const darkCloth = 0x263642,
-  canvas = 0x33484a,
+const canvas = 0x33484a,
   leather = 0x70402c,
   stitch = 0xbe8763
-const jacket = 0xbf552b,
-  seam = 0x8b371d,
-  cuff = 0xa64528,
-  sand = 0xeddec0
+const sand = 0xeddec0
 
 // Elliptical sections, ordered from bottom to top. Radii and the centre may
 // change at each level, for instance between the shoe, calf and knee.
@@ -220,7 +216,12 @@ function portrait(b, age, helmet, skin) {
     }
   }
 }
-function person(group, age, mode) {
+const outfits=[0xbf552b,0x214653,0xa79b81,0x425365,0x734454,0x366259,0xc5bfc0,0xa57b45]
+function person(group, age, mode,variant=0) {
+  const jacket=outfits[variant%outfits.length]
+  const seam=new THREE.Color(jacket).multiplyScalar(.52).getHex()
+  const cuff=new THREE.Color(jacket).multiplyScalar(.76).getHex()
+  const darkCloth=[0x253543,0x37363b,0x33445b,0x625644][variant%4]
   const b = new Batch(),
     ride = mode !== 'walk',
     skin = 0xdba480
@@ -266,22 +267,23 @@ function person(group, age, mode) {
   )
   b.cyl(skin, 0, 2.278, 0.014, 0.086, 0.253, undefined, 12)
   b.oval(cuff, 0, 2.148, -0.102, 0.249, 0.116, 0.161)
-  b.oval(0xe47639, 0, 2.173, -0.097, 0.246, 0.081, 0.143)
+  b.oval(jacket, 0, 2.173, -0.097, 0.246, 0.081, 0.143)
   b.cyl(sand, 0, 2.225, 0.011, 0.114, 0.076, undefined, 14)
   b.line(seam, 0.011, [0, 1.282, 0.168], [0, 1.685, 0.155])
   b.line(seam, 0.011, [0, 1.685, 0.155], [0, 2.035, 0.188])
   b.box(chrome, 0, 1.991, 0.197, 0.023, 0.055, 0.016)
   for (const s of sides) {
     b.line(seam, 0.012, [s * 0.117, 1.386, 0.155], [s * 0.195, 1.581, 0.102])
-    b.line(0xe89b60, 0.009, [s * 0.136, 1.408, 0.149], [s * 0.202, 1.579, 0.099])
+    b.line(cuff, 0.009, [s * 0.136, 1.408, 0.149], [s * 0.202, 1.579, 0.099])
     b.line(seam, 0.012, [0, 2.031, 0.18], [s * 0.125, 2.211, 0.089])
     b.line(sand, 0.026, [0, 2.063, 0.167], [s * 0.076, 2.185, 0.122])
+    if(variant%3)continue
     b.line(canvas, 0.038, [s * 0.206, 2.165, -0.095], [s * 0.218, 2.114, 0.111])
     b.line(canvas, 0.037, [s * 0.218, 2.114, 0.111], [s * 0.179, 1.862, 0.138])
     b.line(canvas, 0.026, [s * 0.179, 1.862, 0.138], [s * 0.254, 1.592, -0.17])
     b.box(0x1f302d, s * 0.194, 1.918, 0.163, 0.078, 0.064, 0.022, 0.007)
   }
-  if (!ride && age >= 13) {
+  if (!variant && !ride && age >= 13) {
     // Compact camera on a woven neck strap, tying the model to the old-photo story.
     for (const s of sides) b.line(0x483729, 0.011, [s * 0.154, 2.136, 0.136], [s * 0.112, 1.763, 0.212])
     b.box(0x353b3d, 0, 1.768, 0.216, 0.242, 0.147, 0.089, 0.016)
@@ -291,6 +293,7 @@ function person(group, age, mode) {
     b.cyl(0x152c34, 0.017, 1.762, 0.318, 0.035, 0.014, front, 12)
     b.box(dark, -0.073, 1.823, 0.272, 0.048, 0.023, 0.015)
   }
+  if(variant%3===0){
   // Woven dark canvas backpack, side flask and leather toggles.
   b.box(canvas, 0, 1.831, -0.254, 0.457, 0.672, 0.276, 0.102)
   b.box(0x253a3e, 0, 1.678, -0.372, 0.371, 0.27, 0.128, 0.048)
@@ -304,9 +307,17 @@ function person(group, age, mode) {
   b.cyl(0x8c9993, 0.235, 1.774, -0.245, 0.047, 0.243)
   b.cyl(dark, 0.235, 1.913, -0.245, 0.039, 0.047)
   b.cyl(canvas, 0.235, 1.692, -0.245, 0.055, 0.168)
+  }
   attach(coat)
   const head = joint('head', coat, 0, 2.289 - HIP, 0.019)
   portrait(b, age, mode === 'ebike', skin)
+  if(variant%3===1){
+    b.oval(0x2a2422,0,2.453,-.122,.149,.191,.121)
+    b.oval(0x2a2422,0,2.275,-.18,.064,.158,.068,tilt(.22))
+  }else if(variant%3===2){
+    b.oval(0xd9cbb1,0,2.63,0,.165,.115,.189)
+    b.oval(0xcab998,0,2.585,.15,.176,.018,.129)
+  }
   attach(head)
   for (const s of sides) {
     const x = s * 0.329
@@ -347,7 +358,7 @@ function person(group, age, mode) {
     b.oval(darkCloth, axis, KNEE, 0, 0.102, 0.112, 0.11)
     attach(thigh)
     const shin = joint('shin' + s, thigh, 0, KNEE - HIP, 0)
-    profile(b, 0x2a3a47, axis, [
+    profile(b, darkCloth, axis, [
       [0.153, 0.084, 0.082],
       [0.196, 0.085, 0.088],
       [0.287, 0.08, 0.084],
@@ -638,11 +649,11 @@ function bus(year) {
   return b.finish('bus')
 }
 
-function car(year) {
+function car(year,variant) {
   const b = new Batch(),
     old = year < 2000,
     mid = year >= 2000 && year < 2015
-  const paint = old ? 0x35474b : mid ? 0x2a796c : 0xd9dedb
+  const paint = old ? 0x35474b : mid ? 0x2a796c : [0xd9dedb,0x386175,0x273035,0x843b36,0x9bacae,0xe3ded1,0x284d48][variant%7]
   const accent = old ? 0x677172 : mid ? 0xe0dcb3 : 0x899a9f,
     rim = old ? chrome : 0x3a4349
   b.box(rubber, 0, 0.324, 0, 1.254, 0.271, 2.814, 0.082)
@@ -713,7 +724,10 @@ function car(year) {
   b.box(dark, 0, 0.545, 1.534, 0.559, 0.136, 0.048, 0.021)
   for (let i = -1; i <= 1; i++) b.box(chrome, 0, 0.538 + 0.042 * i, 1.568, 0.525, 0.011, 0.023)
   b.oval(chrome, 0, 0.584, 1.574, 0.044, 0.039, 0.018)
-  return b.finish('car')
+  const model=b.finish('car')
+  model.material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.31,metalness:.16})
+  if(variant%3===1)model.scale.set(.97,1.12,1.04)
+  return model
 }
 // Stack corresponding rings along the keel. Cross-sections wind clockwise from +Z.
 function skiff(b, rows, colors) {
@@ -855,13 +869,13 @@ function vessel() {
   return b.finish('boat')
 }
 
-function build(mode, year, age) {
+function build(mode, year, age,variant) {
   const group = new THREE.Group()
   if (mode === 'bus') group.add(bus(year))
-  else if (mode === 'car') group.add(car(year))
+  else if (mode === 'car') group.add(car(year,variant))
   else if (mode === 'boat') group.add(vessel())
   else {
-    person(group, age, mode)
+    person(group, age, mode,variant)
     if (mode !== 'walk') {
       cycle(group, mode === 'ebike')
     }
@@ -869,18 +883,38 @@ function build(mode, year, age) {
   return group
 }
 
-export function traveller(mode = 'walk', year = 2026, age = 26) {
+export function traveller(mode = 'walk', year = 2026, age = 26,variant=0) {
   if (!['walk', 'bike', 'ebike', 'bus', 'car', 'boat'].includes(mode)) mode = 'walk'
   const era = year < 2000 ? 'old' : year < 2015 ? 'mid' : 'new'
 
   const human = mode === 'walk' || mode === 'bike' || mode === 'ebike'
   const key =
-    mode + (human ? (age < 10 ? 'small' : age < 13 ? 'child' : age >= 60 ? 'senior' : 'adult') : mode === 'boat' ? '' : era)
-  if (!cache.has(key)) cache.set(key, build(mode, year, age))
+    mode + variant + (human ? (age < 10 ? 'small' : age < 13 ? 'child' : age >= 60 ? 'senior' : 'adult') : mode === 'boat' ? '' : era)
+  if (!cache.has(key)) cache.set(key, build(mode, year, age,variant))
   const model = human ? cloneRig(cache.get(key)) : cache.get(key).clone()
   const group = new THREE.Group()
   group.name = 'traveller-' + mode
   group.add(model)
+  if(mode!=='boat'){
+    const length=mode==='bus'?3.35:mode==='car'?2.1:mode==='walk'?.55:1.59
+    const width=mode==='bus'?1.41:mode==='car'?1.05:.5
+    const shadow=new THREE.Mesh(new THREE.PlaneGeometry(width*2,length*2),new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,
+      vertexShader:'varying vec2 p; void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:'varying vec2 p; void main(){gl_FragColor=vec4(.045,.04,.035,.51*(1.-smoothstep(.04,1.,dot(p,p))));}'
+    }))
+    shadow.position.y=.012;shadow.rotation.x=-half
+    group.add(shadow)
+  }
+  if(mode==='car'||mode==='bus'){
+    const stop=new THREE.MeshBasicMaterial({color:0xff3623})
+    for(const s of sides){
+      const tail=new THREE.Mesh(new THREE.BoxGeometry(mode==='car'?.305:.26,.093,.05),stop)
+      tail.position.set(s*(mode==='car'?.47:.8),mode==='car'?.6:.72,mode==='car'?-1.56:-2.7)
+      model.add(tail)
+    }
+    group.userData.brake=on=>{stop.color.setHex(on?0xff4122:0x80221e)}
+  }
   // Independent of the outer display scale used indoors and for street traffic.
   if (human) model.scale.setScalar(THREE.MathUtils.clamp(0.662 + Math.max(0, age - 6) * 0.0307, 0.662, 1))
   const parts = {}

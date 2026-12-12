@@ -1,6 +1,8 @@
+import {photosByKind} from './photos.js'
 import * as T from 'three'
 import {scenery} from './cities/scenery.js'
 import {traveller} from './vehicles.js'
+import {createTraffic} from './traffic.js'
 import {mix,clamp,dist} from './world.js'
 function free(root){
   root?.traverse(o=>{
@@ -28,6 +30,7 @@ export function createView(canvas){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false
   scene.add(ambient,light)
   scene.background=new T.Color(0xd3d8cd)
+  let flow,lastT=0,actorClock=0,prevPos=null
   let w,h,ratio,layer,world,actor,routeLine,ring,indoor,traffic,coords=[],lastMode='',currentAge=0,roomKey=0
   let camX=-32,camZ=-4,span=94,pitch=.74,yaw=0,photos=false
   function resize(){
@@ -48,9 +51,12 @@ export function createView(canvas){
     }
     for(let i=0;i<4;i++)extra('boat',[[-48-i*3,-42],[-48-i*2,9]],30+i*8,.85+i*.05)
     for(let i=0;i<3;i++)extra('boat',[[-39,58+i*4],[81,-6+i*4]],56+i*7,1.45)
-    const n=world.nodes
-    ;[[n.a,n.f],[n.d,n.l],[n.c,n.station],[n.market,n.k],[n.g,n.i],[n.f,n.i],[n.j,n.k],[n.b,n.in77]].forEach((path,i)=>extra(i===0?'bus':'car',path,i%2?17:13,.64))
-    ;[[n.q,n.hubin],[n.hefang,n.hutang],[n.hubin,n.in77],[n.home,n.g],[n.station,n.damanong],[n.s,n.r],[n.h,n.theatre]].forEach((path,i)=>extra(i%3?'walk':'bike',path,13+i,.54))
+    flow=createTraffic(world,s.pos)
+    for(const a of flow.agents){
+      const obj=traveller(a.k,area.year,a.id%6===3?66:30,1+a.id%7)
+      obj.scale.setScalar(a.scale)
+      traffic.add(obj);coords.push({obj,k:a.k,agent:a})
+    }
     if(!ring){
       ring=new T.Group();scene.add(ring)
       for(const [r0,r1,color] of [[.78,.834,0xffedb2],[.88,.902,0xffedb2]]){
@@ -102,6 +108,17 @@ export function createView(canvas){
       const mod=design?await import('./home/room.js'):await import('./interiors.js')
       if(token!==roomKey)return false
       const next=design?mod.buildRoom(design):mod.interior(kind,world.year)
+      if(next.userData.outdoor){
+        const photo=photosByKind[({hubin:'pier',wushan:'city',fengshan:'gate',sun:'sun'})[kind]]
+        const texture=new T.TextureLoader().load(photo.file,t=>{
+          const aspect=t.image.width/t.image.height
+          if(aspect<2){t.repeat.y=aspect/2;t.offset.y=(1-t.repeat.y)*.5}
+          else{t.repeat.x=2/aspect;t.offset.x=(1-t.repeat.x)*.5}
+        })
+        texture.colorSpace=T.SRGBColorSpace
+        const backdrop=new T.Mesh(new T.PlaneGeometry(14.5,7.25),new T.MeshBasicMaterial({map:texture}))
+        backdrop.position.set(0,3.61,-4.18);next.add(backdrop)
+      }
       free(indoor);indoor=next;scene.add(indoor)
     }else{free(indoor);indoor=null}
     const size=design?8.5:87
@@ -121,6 +138,7 @@ export function createView(canvas){
     if(lastMode!==mode||currentAge!==state.age){
       free(actor);actor=traveller(mode,world.year,state.age);scene.add(actor);lastMode=mode;currentAge=state.age
     }
+    const dt=clamp(t-lastT,0,.125);lastT=t
     const dim=indoor||cover?0:clamp((state.minute-1000)/300,0,1)
     const residential=!!indoor?.userData.layout
     light.color.set(sunDay).lerp(new T.Color(0xff974e),dim);light.intensity=2.09-dim*1.65
@@ -134,17 +152,30 @@ export function createView(canvas){
     if(!indoor)scene.background.copy(haze.color)
     layer.visible=traffic.visible=!indoor
     actor.visible=!cover&&!inspect;ring.visible=!indoor&&!cover&&!inspect
-    actor.position.set(pos[0],residential?.02:.14,pos[1]);actor.rotation.y=facing
-    actor.scale.setScalar(residential?.8:indoor?.68:(mode==='bus'? .86:mode==='boat'?1.1:.76))
+    actor.position.set(pos[0],residential?.02:.044,pos[1])
+    const stride=prevPos?dist(pos,prevPos):0
+    const turn=Math.atan2(Math.sin(facing-actor.rotation.y),Math.cos(facing-actor.rotation.y))
+    actor.rotation.y+=stride>3||!prevPos?turn:clamp(turn,-dt*9,dt*9)
+    if(moving)actorClock+=Math.min(dt*1.76,stride/(mode==='walk'?1.74:4.65))
+    prevPos=[...pos]
+    actor.scale.setScalar(residential?.8:indoor?.71:(mode==='bus'? .57:mode==='boat'?1.1:.66))
     ring.position.set(pos[0],.115,pos[1]);ring.scale.setScalar(1+.08*Math.sin(t*4))
-    actor.userData.tick?.(t,moving)
-    if(!indoor)coords.forEach(({obj,k,path,period},i)=>{
-      const [a,b]=path,f=(t/period+i*.291)%1,d=f<.5?1:-1,[x,z]=mix(a,b,f<.5?f*2:2-f*2)
-      obj.position.set(x,k==='boat'?.12+Math.sin(i+t*3)*.045:.035,z)
-      obj.rotation.y=Math.atan2((b[0]-a[0])*d,(b[1]-a[1])*d)
-      const lane=k==='car'||k==='bus'?.72:k==='walk'?1.74:0
-      obj.position.x+=lane*Math.cos(obj.rotation.y);obj.position.z-=lane*Math.sin(obj.rotation.y)
-      obj.visible=dist(pos,[x,z])>(k==='bus'||k==='car'?2.3:1.35)
+    actor.userData.tick?.(moving&&mode!=='boat'?actorClock:t,moving)
+    if(!indoor)flow.update(dt,pos,mode)
+    if(!indoor)coords.forEach(({obj,k,path,period,agent:a},i)=>{
+      if(a){
+        obj.position.set(a.p[0],.032,a.p[1]);obj.rotation.y=a.angle
+        obj.userData.brake?.(a.brake)
+        obj.userData.tick?.(a.phase+i*.402,a.v>.08)
+        obj.visible=span>75||dist(a.p,[camX,camZ])<span*1.35
+        return
+      }
+      const [start,end]=path,phase=t/period*Math.PI*2+i*1.84
+      const [x,z]=mix(start,end,.5-.5*Math.cos(phase))
+      const angle=Math.atan2(end[0]-start[0],end[1]-start[1])
+      const side=1.12*Math.sin(phase)
+      obj.position.set(x+side*Math.cos(angle),.12+Math.sin(i+t*3)*.045,z-side*Math.sin(angle))
+      obj.rotation.y=angle+Math.atan2(1.12*Math.cos(phase),dist(start,end)*.5*Math.sin(phase))
       obj.userData.tick?.(t,true)
     })
     if(!indoor){
@@ -173,6 +204,7 @@ export function createView(canvas){
     }
     renderer.render(scene,camera)
   }
-  return {load,draw,focus,screen,pick,homeItem,line,enter,resize,get ratio(){return ratio},get span(){return span},
-    get heights(){return layer?.userData.heights},stats:()=>({...renderer.info.render,...renderer.info.memory,slots:layer?.userData.slots.length||0,facades:layer?.children.filter(m=>m.isInstancedMesh&&m.material.map).map(m=>m.name)||[]})}
+  return {load,draw,focus,screen,pick,homeItem,line,enter,resize,move:(...args)=>flow.move(...args),get ratio(){return ratio},get span(){return span},
+    get spots(){return indoor?.userData?.spots||[]},
+    get heights(){return layer?.userData.heights},stats:()=>({vehicles:flow?.agents.filter(a=>a.brake).length,...renderer.info.render,...renderer.info.memory,slots:layer?.userData.slots.length||0,facades:layer?.children.filter(m=>m.isInstancedMesh&&m.material.map).map(m=>m.name)||[]})}
 }

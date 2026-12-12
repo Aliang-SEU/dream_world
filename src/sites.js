@@ -1,7 +1,7 @@
 // Cities publish stable parcel IDs. Contributed data can unlock a door, but
 // cannot inject code, move roads, or rename a place already in a save.
 const models=new Set('flat villa shop office lane tea silk umbrella hutang gate station sun moon chenghuang in77 pier market plot house'.split(' '))
-const rooms=new Set('home hefang hutang theatre in77'.split(' '))
+const rooms=new Set('home hefang hutang theatre in77 hubin damanong wushan station market fengshan sun'.split(' '))
 const fields=new Set('name zone kind hint room visit note job pay'.split(' '))
 export function extendDistrict(base,lots,patches){
   const data={...base,places:[...base.places],lots:[...lots]}

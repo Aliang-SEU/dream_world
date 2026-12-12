@@ -1,0 +1,64 @@
+#spots{position:fixed;inset:0;pointer-events:none;z-index:2}
+#spots .touchpoint{
+  position:absolute;pointer-events:auto;transform:translateY(-100%);width:max-content;
+  min-height:38px;gap:7px;padding:7px 13px 7px 8px;white-space:nowrap;
+  font-size:13px;font-weight:600;line-height:1.35;letter-spacing:.025em;
+  color:#fff8e8;background:#102c2cf7;border-radius:10px;border:1px solid #ffedc288;
+  box-shadow:0 2px 4px #07141144,0 6px 16px #04191736;transition:background .15s
+}
+#spots .touchpoint kbd{
+  display:grid;place-items:center;width:20px;height:20px;border-radius:5px;
+  font:600 12px system-ui;background:#ffffff15;color:#f4d296;border:1px solid #f7e6c333
+}
+#spots .focal{background:#ffe3aa;color:#173532;border-color:#fff6de}
+#spots .focal kbd{background:#203b38;color:#ffedc2;border-color:transparent}
+#spots .touchpoint em{font:600 12px system-ui;letter-spacing:0;color:#664315;border-left:1px solid #84551350;padding-left:7px}
+#spots .touchpoint i{
+  position:absolute;top:calc(100% + 1px);left:50%;width:2px;height:var(--stem,18px);
+  transform-origin:50% 0;transform:translateX(-50%) rotate(var(--turn,0rad));
+  background:#fff4d4;box-shadow:0 0 2px 1px #12282265;pointer-events:none
+}
+#spots .touchpoint i:after{
+  content:"";position:absolute;bottom:-4px;left:-3px;width:8px;height:8px;box-sizing:border-box;
+  border-radius:50%;background:#ffc669;border:1.5px solid #fff;box-shadow:0 0 0 2px #21322880,0 0 0 5px #ffe7a352
+}
+#spots .touchpoint:is(.near,:focus-visible,:hover) i:after{box-shadow:0 0 0 2px #343d31ab,0 0 0 6px #fff8da8c,0 0 16px #ffe199}
+#spots .touchpoint:is(.near,:hover){border-color:#ffd185}
+#spots .touchpoint:active{filter:brightness(.88)}
+/* Keep the top strip clear of the shop's own signage. A transient message
+   replaces the location, instead of stacking over the centre interaction. */
+#spots .place-caption,body:has(#spots:not([hidden]):not(:empty)) #toast{
+  position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);
+  background:#102b2bf5;border:1px solid #e8d19c66;box-shadow:0 3px 12px #071f242b;
+  color:#fff3d6;border-radius:9px;padding:7px 14px;line-height:1.45
+}
+#spots .place-caption{display:flex;align-items:center;gap:13px;white-space:nowrap;font:600 15px/1.4 var(--serif);letter-spacing:.06em}
+#spots .place-caption small{font:12px system-ui;letter-spacing:.01em;border-left:1px solid #f2deb056;padding-left:12px;color:#f2d499}
+#toast{max-width:min(90%,450px)}
+body:has(#spots:not([hidden]):not(:empty)) #toast{max-width:min(450px,calc(100vw - 650px));font-size:13px;text-align:center}
+#toast:not([hidden])~#spots .place-caption{display:none}
+@media(max-width:960px){
+  #spots .place-caption{display:none}
+  body:has(#spots:not([hidden]):not(:empty)) #toast{top:10px;max-width:calc(100vw - 625px);font-size:12px}
+}
+@media(max-width:820px){
+  body:has(#spots:not([hidden]):not(:empty)) #toast{top:80px;max-width:min(80%,430px)}
+}
+@media(max-width:720px),(pointer:coarse){
+  #spots .touchpoint{font-size:13px;min-height:40px;gap:5px;padding:7px 11px}
+  #spots .touchpoint kbd{display:none}
+  #spots .touchpoint em{padding-left:5px;font-size:11px}
+}
+@media(max-aspect-ratio:4/5) and (min-height:610px){
+  #spots .place-caption{display:flex}
+  #spots .place-caption,body:has(#spots:not([hidden]):not(:empty)) #toast{top:max(99px,calc(env(safe-area-inset-top) + 84px))}
+}
+@media(max-height:575px){
+  #spots .place-caption{display:none}
+  #spots .touchpoint{min-height:31px;font-size:12px;padding:5px 10px}
+  #spots .touchpoint kbd{display:none}
+  body:has(#spots:not([hidden]):not(:empty)) #toast{top:auto;bottom:6px;max-width:clamp(210px,100vw - 435px,420px);font-size:11px;padding:5px 10px}
+}
+@media(max-height:575px) and (max-width:640px){
+  body:has(#spots:not([hidden]):not(:empty)) #toast{top:83px;bottom:auto;max-width:min(88%,366px)}
+}
