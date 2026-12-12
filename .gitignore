@@ -1,0 +1,10 @@
+.DS_Store
+node_modules/
+dist/
+offline/
+预览/
+test-results/
+*.log
+*.save.json
+*.local.*
+.env*
