@@ -1,31 +1,35 @@
-import {photosByKind} from '../photos.js'
+import {outdoorPhoto} from '../photos.js'
 
 const scenes={
-  hubin:['湖滨码头','解开缆绳','pier'],
-  wushan:['吴山 · 城隍阁','调焦望远镜','city'],
-  fengshan:['凤山水城门','砌起石拱桥','gate'],
-  sun:['钱江新城','捕捉金色日轮','sun']
+  hubin:['湖滨码头','解开缆绳'],
+  wushan:['吴山 · 城隍阁','调焦望远镜'],
+  fengshan:['凤山水城门','砌起石拱桥'],
+  sun:['钱江新城','捕捉金色日轮']
 }
 
-export function playOuting(kind,round,done,cancel){
-  const [place,name,image]=scenes[kind],n=Math.max(0,Math.floor(round)||0)
+export async function playOuting(kind,round,done,cancel){
+  const photo=await outdoorPhoto(kind)
+  const [place,name]=scenes[kind],n=Math.max(0,Math.floor(round)||0)
   const el=document.createElement('dialog')
   el.className='outing '+kind
   el.setAttribute('aria-label',name)
-  el.innerHTML=`<img class="oview" alt=""><div class="oveil"></div>
+  el.innerHTML=`<div class="oveil"></div>
     <header><div><span>${place}　·　第 ${n+1} 回</span><h2>${name}</h2></div>
     <button data-leave>退出</button></header>
     <section></section>
     <footer><p role="status"></p><div class="otools"></div></footer>`
-  const $=s=>el.querySelector(s),area=$('section'),tools=$('.otools'),photo=$('img')
+  const $=s=>el.querySelector(s),area=$('section'),tools=$('.otools')
   const say=text=>$('p').textContent=text
-  photo.src=(photosByKind[image]||photosByKind.lake).file
+  photo.className='oview'
+  photo.style.filter=''
+  el.prepend(photo)
   let frame,closed=false
   function finish(win){
     if(closed)return
     closed=true
     cancelAnimationFrame(frame)
     el.close()
+    photo.remove()
     el.remove()
     if(win)done()
     else cancel()

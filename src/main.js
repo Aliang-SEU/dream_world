@@ -1,6 +1,6 @@
 import {rooms,outing,play,mementos} from './cities/visits.js'
 import {streetRoute,advanceTrip,travelMode} from './traffic.js'
-import {album,picture,photosByKind} from './photos.js'
+import {album,picture,photosByKind,outdoorPhoto} from './photos.js'
 import {icon as I,esc as E} from './icons.js'
 import {createLocalStore} from './local.js'
 import {ageOK,familyOptions,createLife,validLife,choices,act,reason,sleep,clock,funds,rides,record} from './life.js'
@@ -363,6 +363,7 @@ async function decorate(where){
 async function goInside(p){
   if(loadingRoom)return
   stopTrip();close();loadingRoom=true
+  const loading=setTimeout(()=>toast('正在前往'+p.name+'…',8000),380)
   try{
     const kind=p.id==='plot'?'plot':p.room
     const design=kind==='home'||kind==='plot'?designFor(s,kind):null
@@ -371,8 +372,8 @@ async function goInside(p){
     angle=design?Math.PI:0;snap=true;overview=false;drawHUD()
     if(!design)$('#toast').hidden=true
     if(design)toast('已进入'+roomNames[room]+'，点家具体验生活')
-  }catch(e){console.error(e);toast('室内加载失败，稍后再试')}
-  finally{loadingRoom=false}
+  }catch(e){console.error(e);toast('场景加载失败，请检查网络后重试')}
+  finally{clearTimeout(loading);loadingRoom=false}
 }
 function leave(){
   if(!room&&!loadingRoom)return
@@ -380,6 +381,8 @@ function leave(){
 }
 function travel(path,place,mode=s.mode,interact=true){
   leave();close();overview=false
+  // Fetch during the trip. If interrupted, entering the venue retries.
+  outdoorPhoto(place?.room)?.catch(()=>{})
   path=streetRoute(world,path,mode,s.pos,place)
   trip={path:[...path],place,mode,interact,point:[...s.pos]}
   view.line(s.pos,path);drawHUD()

@@ -1,4 +1,4 @@
-import {photosByKind} from './photos.js'
+import {outdoorPhoto} from './photos.js'
 import * as T from 'three'
 import {scenery} from './cities/scenery.js'
 import {traveller} from './vehicles.js'
@@ -105,16 +105,18 @@ export function createView(canvas){
   async function enter(kind,design){
     const token=++roomKey
     if(kind){
-      const mod=design?await import('./home/room.js'):await import('./interiors.js')
+      const [mod,image]=await Promise.all([
+        design?import('./home/room.js'):import('./interiors.js'),
+        outdoorPhoto(kind)
+      ])
       if(token!==roomKey)return false
       const next=design?mod.buildRoom(design):mod.interior(kind,world.year)
       if(next.userData.outdoor){
-        const photo=photosByKind[({hubin:'pier',wushan:'city',fengshan:'gate',sun:'sun'})[kind]]
-        const texture=new T.TextureLoader().load(photo.file,t=>{
-          const aspect=t.image.width/t.image.height
-          if(aspect<2){t.repeat.y=aspect/2;t.offset.y=(1-t.repeat.y)*.5}
-          else{t.repeat.x=2/aspect;t.offset.x=(1-t.repeat.x)*.5}
-        })
+        const texture=new T.Texture(image)
+        const aspect=image.naturalWidth/image.naturalHeight
+        if(aspect<2){texture.repeat.y=aspect/2;texture.offset.y=(1-texture.repeat.y)*.5}
+        else{texture.repeat.x=2/aspect;texture.offset.x=(1-texture.repeat.x)*.5}
+        texture.needsUpdate=true
         texture.colorSpace=T.SRGBColorSpace
         const backdrop=new T.Mesh(new T.PlaneGeometry(14.5,7.25),new T.MeshBasicMaterial({map:texture}))
         backdrop.position.set(0,3.61,-4.18);next.add(backdrop)

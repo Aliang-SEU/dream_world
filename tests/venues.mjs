@@ -56,6 +56,8 @@ try{
    await shot(id+'-room')
    await cmd('spot:1')
    await page.locator('dialog[open]').waitFor()
+   const photo=page.locator('dialog[open] img.oview')
+   if(await photo.count())assert.ok(await photo.evaluate(el=>el.complete&&el.naturalWidth>0),'显示玩法前应已加载实景')
    await shot(id+'-play')
    await play[id](click,page)
    await page.locator('dialog[open]').waitFor({state:'detached'})
